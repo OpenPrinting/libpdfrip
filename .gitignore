@@ -1,9 +1,7 @@
 *.o
 *.swp
 a.out
-pdf2cairo/*.o
-testpdf2cairo
+/build/
 testfiles/renderer-output/
 testfiles/testpdfio
 testfiles/test-codes/
-source/tools/pdf2cairo/pdf2cairo

@@ -15,7 +15,8 @@ libpdfrip is a high-performance PDF rendering and analysis tool built on top of 
 The following libraries and tools must be installed:
 
 * C compiler (gcc or clang)
-* make
+* Meson
+* Ninja
 * pkg-config
 * libpdfio (development headers)
 * cairo (development headers)
@@ -27,7 +28,7 @@ The following libraries and tools must be installed:
 ### Debian/Ubuntu Installation
 
 ```
-sudo apt-get install build-essential pkg-config libpdfio-dev libcairo2-dev libfreetype-dev libfontconfig-dev libjpeg-dev libpng-dev
+sudo apt-get install build-essential meson ninja-build pkg-config libpdfio-dev libcairo2-dev libfreetype-dev libfontconfig-dev libjpeg-dev libpng-dev
 ```
 
 ## Building
@@ -35,18 +36,19 @@ sudo apt-get install build-essential pkg-config libpdfio-dev libcairo2-dev libfr
 ```
 git clone https://github.com/OpenPrinting/libpdfrip.git
 cd libpdfrip
-make
+meson setup build
+meson compile -C build
 ```
 
-This produces:
+This builds:
 
-* `pdf2cairo/pdf2cairo_main` – primary rendering and analysis tool
-* `testpdf2cairo` – test runner
+* `build/pdf2cairo` – primary rendering and analysis tool
+* `build/testpdf2cairo` – test runner
 
 ## Usage
 
 ```
-./pdf2cairo/pdf2cairo_main [options] input.pdf
+./build/pdf2cairo [options] input.pdf
 ```
 
 ### Options
@@ -74,25 +76,25 @@ written to the output filename unchanged.
 Render every page to PNG (`output.png`, or `output-1.png`, `output-2.png`, ...):
 
 ```
-./pdf2cairo/pdf2cairo_main -o output.png document.pdf
+./build/pdf2cairo -o output.png document.pdf
 ```
 
 Render page 5 at 300 DPI:
 
 ```
-./pdf2cairo/pdf2cairo_main -p 5 -r 300 -o high-res.png document.pdf
+./build/pdf2cairo -p 5 -r 300 -o high-res.png document.pdf
 ```
 
 Analyze page 2 content stream:
 
 ```
-./pdf2cairo/pdf2cairo_main --analyze -p 2 document.pdf
+./build/pdf2cairo --analyze -p 2 document.pdf
 ```
 
 ## Testing
 
 ```
-make test
+meson test -C build --print-errorlogs
 ```
 
 Test output images are written to:
@@ -105,6 +107,6 @@ testfiles/renderer-output/
 
 Contributions are welcomed. All pull requests must:
 
-* Pass the existing test suite (`make test`).
+* Pass the existing test suite (`meson test -C build --print-errorlogs`).
 * Follow the current code structure and formatting conventions.
 
