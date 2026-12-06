@@ -37,7 +37,7 @@ device_transform(p2c_device_t *dev,    // I - Active Rendering Context
   cairo_matrix_t matrix;
 
   if (g_verbose)
-    printf("DEBUG: Applying Transform Matrix: [%f %f %f %f %f %f]\n", a, b, c, d, e, f);
+    fprintf(stderr, "DEBUG: Applying Transform Matrix: [%f %f %f %f %f %f]\n", a, b, c, d, e, f);
 
   // Initialize a cairo matrix with the PDF operands
   cairo_matrix_init(&matrix, a, b, c, d, e, f);
@@ -66,7 +66,7 @@ device_save_state(p2c_device_t *dev)		// I - Active Rendering Context
     dev->gstack_ptr++;
 
     if (g_verbose)
-      printf("DEBUG: Graphics state saved. New stack level: %d\n", dev->gstack_ptr);
+      fprintf(stderr, "DEBUG: Graphics state saved. New stack level: %d\n", dev->gstack_ptr);
   }
   else
   {
@@ -90,7 +90,7 @@ device_restore_state(p2c_device_t *dev)		// I - Active Rendering Context
     //Move the pointer down
     dev->gstack_ptr--;
     if (g_verbose)
-      printf("DEBUG: Graphics state restored. New stack level: %d\n", dev->gstack_ptr);
+      fprintf(stderr, "DEBUG: Graphics state restored. New stack level: %d\n", dev->gstack_ptr);
   }
   else
   {
@@ -108,7 +108,7 @@ device_set_line_width(p2c_device_t *dev, 	// I - Active Rendering Context
 		      double width)		// I - Thickness of Line
 {
   if (g_verbose)
-    printf("DEBUG: Setting line width to: %f\n", width);
+    fprintf(stderr, "DEBUG: Setting line width to: %f\n", width);
 
   // Update the line width value in nternal graphics state for current stack level.
   dev->gstack[dev->gstack_ptr].line_width = width;
@@ -127,7 +127,7 @@ device_set_fill_rgb(p2c_device_t *dev,			// I - Active Rendering Context
 	            double r, double g, double b)	// I - RGB values
 {
   if (g_verbose)
-    printf("DEBUG: Setting fill color to RGB(%f, %f, %f)\n", r, g, b);
+    fprintf(stderr, "DEBUG: Setting fill color to RGB(%f, %f, %f)\n", r, g, b);
 
   // Target the graphics state at the current level of the stack.
   graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
@@ -151,7 +151,7 @@ device_set_stroke_rgb(p2c_device_t *dev, 		// I - Active Rendering Context
 		      double r, double g, double b)	// I - RGB values
 {
   if (g_verbose)
-    printf("DEBUG: Setting stroke color to RGB(%f, %f, %f)\n", r, g, b);
+    fprintf(stderr, "DEBUG: Setting stroke color to RGB(%f, %f, %f)\n", r, g, b);
 
   // Target the graphics state at the current level of the stack.
   graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
@@ -175,7 +175,7 @@ device_set_fill_gray(p2c_device_t *dev, 	// I - Active Rendering Context
 		     double g)			// I - Grayscale value
 {
   if (g_verbose)
-    printf("DEBUG: Setting fill color to Gray(%f)\n", g);
+    fprintf(stderr, "DEBUG: Setting fill color to Gray(%f)\n", g);
 
   // Target the graphics state at the current level of the stack.
   graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
@@ -199,7 +199,7 @@ device_set_stroke_gray(p2c_device_t *dev, 	// I - Active rendering Context
 		       double g)		// I - Grayscale value
 {
   if (g_verbose)
-    printf("DEBUG: Setting stroke color to Gray(%f)\n", g);
+    fprintf(stderr, "DEBUG: Setting stroke color to Gray(%f)\n", g);
 
   // Target the graphics state at the current level of the stack.
   graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
@@ -224,7 +224,7 @@ device_set_fill_cmyk(p2c_device_t *dev, 	// I - Active Rendering Context
 		     double y, double k)
 {
   if (g_verbose)
-    printf("DEBUG: Setting fill color to CMYK(%f, %f, %f, %f)\n", c, m, y, k);
+    fprintf(stderr, "DEBUG: Setting fill color to CMYK(%f, %f, %f, %f)\n", c, m, y, k);
 
   // Target the graphics state at the current level of the stack.
   graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
@@ -247,7 +247,7 @@ device_set_stroke_cmyk(p2c_device_t *dev, 	// I - Active Rendering Context
 		       double y, double k)
 {
   if (g_verbose)
-    printf("DEBUG: Setting stroke color to CMYK(%f, %f, %f, %f)\n", c, m, y, k);
+    fprintf(stderr, "DEBUG: Setting stroke color to CMYK(%f, %f, %f, %f)\n", c, m, y, k);
 
   // Target the graphics state at the current level of the stack.
   graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
@@ -272,7 +272,7 @@ device_set_graphics_state(p2c_device_t *dev, 		// I - Active Rendering Context
 			  const char *name)		// I - Name of GS state to apply
 {
   if (g_verbose)
-    printf("DEBUG: Applying graphics state dictionary: /%s\n", name);
+    fprintf(stderr, "DEBUG: Applying graphics state dictionary: /%s\n", name);
 
   // Retrieve the main dictionary from the page resources object
   if (!res_dict)  
@@ -310,13 +310,13 @@ device_set_graphics_state(p2c_device_t *dev, 		// I - Active Rendering Context
   if ((val_obj = pdfioDictGetObj(gs_dict, "ca")) != NULL)
   {
     gs->fill_alpha = pdfioObjGetNumber(val_obj);
-    if (g_verbose) printf("DEBUG: Set fill alpha to %f\n", gs->fill_alpha);
+    if (g_verbose) fprintf(stderr, "DEBUG: Set fill alpha to %f\n", gs->fill_alpha);
   }
 
   // Check for Stroke Alpha (CA). Sets transparency for stroke operations.
   if ((val_obj = pdfioDictGetObj(gs_dict, "CA")) != NULL)
   {
     gs->stroke_alpha = pdfioObjGetNumber(val_obj);
-    if (g_verbose) printf("DEBUG: Set stroke alpha to %f\n", gs->stroke_alpha);
+    if (g_verbose) fprintf(stderr, "DEBUG: Set stroke alpha to %f\n", gs->stroke_alpha);
   }
 }

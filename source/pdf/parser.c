@@ -1195,3 +1195,45 @@ process_content_stream(p2c_device_t *dev,
   pdf_content_run(dev, &content, page_data->resources_dict);
   pdf_content_free(&content);
 }
+
+//
+// 'pdfrip_render_page()' - Load the fonts and XObjects of a page and draw it.
+//
+
+bool					  // O - `true` on success, `false` on error
+pdfrip_render_page(p2c_device_t  *dev,	// I - Device to draw with
+                   pdfrip_page_t *page)	// I - Page to draw
+{
+  if (!dev || !page)
+    return (false);
+
+  // this sets the current page being worked upon into the context(dev will act as context)
+  dev->page_obj = page->object;
+
+  if (!page->resources_dict)
+  {
+    fprintf(stderr, "ERROR: PDF file is not correct, No Resource dictionary\n");
+    return (false);
+  }
+
+  // Load the font glyphs to dev
+  if ((dev->font_dict = pdf_dict_get_dict(page->resources_dict, "Font")) == NULL)
+  {
+    //TODO: set a default
+    fprintf(stderr, "No font dictionary in Resources dict\n");
+  }
+  else if (!getPageFonts(dev))
+  {
+    fprintf(stderr, "ERROR: Could not extract Font Glyphs\n");
+    return (false);
+  }
+
+  fprintf(stderr, "+++++++++++++++++++++++%ld++++++++\n", dev->num_fonts);
+
+  // Locate the /XObject dictionary and store its reference
+  dev->xobject_dict = pdf_dict_get_dict(page->resources_dict, "XObject");
+
+  process_content_stream(dev, page);
+
+  return (true);
+}

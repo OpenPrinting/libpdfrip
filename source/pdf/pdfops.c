@@ -87,6 +87,57 @@ freePDFdoc(pdfrip_doc_t *PDF_data)	// I - ripPDF doc
 }
 
 //
+// 'page_get_inherited()' - Find the page tree node that defines an inheritable
+//                          page attribute (/Resources, /MediaBox, /CropBox,
+//                          /Rotate).
+//
+
+static pdfio_dict_t *			  // O - Page or ancestor dictionary, NULL if none
+page_get_inherited(pdfio_dict_t *dict,	// I - Page dictionary
+                   const char   *key)	// I - Attribute name
+{
+  // Limit the depth in case of a /Parent loop
+  for (int depth = 0; dict && depth < 64; depth ++)
+  {
+    if (pdfioDictGetType(dict, key) != PDFIO_VALTYPE_NONE)
+      return (dict);
+
+    dict = pdf_dict_get_dict(dict, "Parent");
+  }
+
+  return (NULL);
+}
+
+//
+// 'page_get_box()' - Get an inheritable page box with its corners in order.
+//
+
+static bool				  // O - `true` if found, `false` otherwise
+page_get_box(pdfio_dict_t *page_dict,	// I - Page dictionary
+             const char   *key,		// I - "MediaBox" or "CropBox"
+             pdfio_rect_t *box)		// O - Page box
+{
+  pdfio_dict_t	*dict = page_get_inherited(page_dict, key);
+  pdfio_array_t	*array = dict ? pdf_dict_get_array(dict, key) : NULL;
+  double	x1, y1, x2, y2;
+
+  if (!array || pdfioArrayGetSize(array) != 4)
+    return (false);
+
+  x1 = pdfioArrayGetNumber(array, 0);
+  y1 = pdfioArrayGetNumber(array, 1);
+  x2 = pdfioArrayGetNumber(array, 2);
+  y2 = pdfioArrayGetNumber(array, 3);
+
+  box->x1 = x1 < x2 ? x1 : x2;
+  box->y1 = y1 < y2 ? y1 : y2;
+  box->x2 = x1 < x2 ? x2 : x1;
+  box->y2 = y1 < y2 ? y2 : y1;
+
+  return (box->x2 > box->x1 && box->y2 > box->y1);
+}
+
+//
 // 'getPageData()' - get Page data from PDF
 //
 
@@ -94,20 +145,44 @@ pdfrip_page_t* 				  // O - Page data structure
 getPageData(pdfrip_doc_t *pdf_doc,	// I - PDF file
 	    size_t page_number)		// I - Page number ( 0-based index)
 {
-  pdfrip_page_t *page = (pdfrip_page_t*)malloc(sizeof(pdfrip_page_t));
+  pdfrip_page_t *page = (pdfrip_page_t*)calloc(1, sizeof(pdfrip_page_t));
+  pdfio_dict_t	*dict;			// Dictionary with an inherited value
+  pdfio_rect_t	media, crop;		// MediaBox and CropBox
+
+  if (!page)
+    return (NULL);
 
   page->parent_doc = pdf_doc;
   page->object = pdfioFileGetPage(pdf_doc->pdf, page_number);
   page->object_dict = pdfioObjGetDict(page->object);
-  page->resources_dict = pdfioDictGetDict(page->object_dict, "Resources");
 
-  if(!pdfioDictGetRect(page->object_dict, "TrimBox", &page->mediaBox) && 
-      !pdfioDictGetRect(page->object_dict, "BleedBox", &page->mediaBox))
+  if ((dict = page_get_inherited(page->object_dict, "Resources")) != NULL)
+    page->resources_dict = pdf_dict_get_dict(dict, "Resources");
+
+  // The visible page area is the CropBox clipped to the MediaBox, the same
+  // area other PDF renderers print
+  if (!page_get_box(page->object_dict, "MediaBox", &media))
+    media = (pdfio_rect_t){ 0.0, 0.0, 612.0, 792.0 };
+
+  page->mediaBox = media;
+
+  if (page_get_box(page->object_dict, "CropBox", &crop))
   {
-    if(!pdfioDictGetRect(page->object_dict, "CropBox", &page->mediaBox))
-    {
-      pdfioDictGetRect(page->object_dict, "MediaBox", &page->mediaBox);
-    } 
+    crop.x1 = crop.x1 > media.x1 ? crop.x1 : media.x1;
+    crop.y1 = crop.y1 > media.y1 ? crop.y1 : media.y1;
+    crop.x2 = crop.x2 < media.x2 ? crop.x2 : media.x2;
+    crop.y2 = crop.y2 < media.y2 ? crop.y2 : media.y2;
+
+    if (crop.x2 > crop.x1 && crop.y2 > crop.y1)
+      page->mediaBox = crop;
+  }
+
+  if ((dict = page_get_inherited(page->object_dict, "Rotate")) != NULL)
+  {
+    // /Rotate is a multiple of 90 degrees and may be negative
+    int rotate = (int)pdfioDictGetNumber(dict, "Rotate") % 360;
+
+    page->rotate = (rotate + 360) % 360 / 90 * 90;
   }
 
   page->object_number = pdfioObjGetNumber(page->object);

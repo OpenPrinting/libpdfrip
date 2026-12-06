@@ -10,6 +10,7 @@ cairo_dep = dependency('cairo')
 freetype_dep = dependency('freetype2')
 fontconfig_dep = dependency('fontconfig')
 libjpeg_dep = dependency('libjpeg')
+cups_dep = dependency('cups', version: '>=2.3')
 
 project_deps = [
   pdfio_dep,
@@ -17,11 +18,13 @@ project_deps = [
   freetype_dep,
   fontconfig_dep,
   libjpeg_dep,
+  cups_dep,
 ]
 
 project_includes = include_directories(
   'source/pdf',
   'source/cairo',
+  'source/raster',
   'source/tools/pdf2cairo',
 )
 
@@ -37,6 +40,7 @@ pdfrip = static_library(
     'source/pdf/parser.c',
     'source/pdf/pdf-image.c',
     'source/pdf/pdf-text.c',
+    'source/raster/raster.c',
   ),
   dependencies: project_deps,
   include_directories: project_includes,
@@ -55,6 +59,19 @@ test_runner = executable('testpdf2cairo', 'testpdf2cairo.c')
 test(
   'renderer',
   test_runner,
+  args: [pdf2cairo.full_path()],
+  workdir: meson.project_source_root(),
+)
+
+testraster = executable(
+  'testraster',
+  'testraster.c',
+  dependencies: [cairo_dep, cups_dep],
+)
+
+test(
+  'raster',
+  testraster,
   args: [pdf2cairo.full_path()],
   workdir: meson.project_source_root(),
 )
