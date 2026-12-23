@@ -100,7 +100,7 @@ pdf_page_get_inherited(pdfio_dict_t *dict,	// I - Page dictionary
   pdfio_valtype_t type;
 
   // The depth limit guards against /Parent loops
-  for (int depth = 0; dict && depth < PDF_MAX_DEPTH; depth ++)
+  for (int depth = 0; dict && depth <= PDF_MAX_DEPTH; depth ++)
   {
     type = pdfioDictGetType(dict, key);
     if (type != PDFIO_VALTYPE_NONE && type != PDFIO_VALTYPE_NULL)
@@ -113,6 +113,21 @@ pdf_page_get_inherited(pdfio_dict_t *dict,	// I - Page dictionary
 }
 
 //
+// 'pdf_page_get_resources()' - Get the Resources of a page, following an
+//                              indirect reference and the page tree.
+//
+
+pdfio_dict_t *				  // O - Resources dictionary or NULL
+pdf_page_get_resources(pdfio_obj_t *page_obj)	// I - Page object
+{
+  pdfio_dict_t *dict = pdfioObjGetDict(page_obj);
+
+  dict = pdf_page_get_inherited(dict, "Resources");
+
+  return (pdf_dict_get_dict(dict, "Resources"));
+}
+
+//
 // 'getPageData()' - get Page data from PDF
 //
 
@@ -121,20 +136,23 @@ getPageData(pdfrip_doc_t *pdf_doc,	// I - PDF file
 	    size_t page_number)		// I - Page number ( 0-based index)
 {
   pdfrip_page_t *page = (pdfrip_page_t*)malloc(sizeof(pdfrip_page_t));
+  pdfio_dict_t *dict;
 
   page->parent_doc = pdf_doc;
   page->object = pdfioFileGetPage(pdf_doc->pdf, page_number);
   page->object_dict = pdfioObjGetDict(page->object);
 
   // Resources, MediaBox and CropBox can be inherited from the page tree
-  page->resources_dict = pdf_dict_get_dict(pdf_page_get_inherited(page->object_dict, "Resources"), "Resources");
+  page->resources_dict = pdf_page_get_resources(page->object);
 
   if(!pdfioDictGetRect(page->object_dict, "TrimBox", &page->mediaBox) && 
       !pdfioDictGetRect(page->object_dict, "BleedBox", &page->mediaBox))
   {
-    if(!pdfioDictGetRect(pdf_page_get_inherited(page->object_dict, "CropBox"), "CropBox", &page->mediaBox))
+    dict = pdf_page_get_inherited(page->object_dict, "CropBox");
+    if(!pdfioDictGetRect(dict, "CropBox", &page->mediaBox))
     {
-      pdfioDictGetRect(pdf_page_get_inherited(page->object_dict, "MediaBox"), "MediaBox", &page->mediaBox);
+      dict = pdf_page_get_inherited(page->object_dict, "MediaBox");
+      pdfioDictGetRect(dict, "MediaBox", &page->mediaBox);
     } 
   }
 

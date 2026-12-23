@@ -1977,7 +1977,7 @@ getPageFonts(p2c_device_t *dev)
   }
 
   // The page resources, for Type 3 fonts without their own /Resources
-  resources = pdf_dict_get_dict(pdfioObjGetDict(dev->page_obj), "Resources");
+  resources = pdf_page_get_resources(dev->page_obj);
 
   for (size_t i = 0; i < pdfioDictGetNumPairs(dev->font_dict); i ++)
   {
