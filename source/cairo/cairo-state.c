@@ -7,6 +7,8 @@
 //
 
 #include "cairo-private.h"
+#include <float.h>
+#include <limits.h>
 
 // 
 // 'cmyk_to_rgb()' - Converts CMYK color values to RGB.
@@ -115,6 +117,105 @@ device_set_line_width(p2c_device_t *dev, 	// I - Active Rendering Context
 
   // Apply the line width directly to the Cairo context so it takes effect immediately.
   cairo_set_line_width(dev->cr, width);
+}
+
+//
+// 'device_set_line_cap()' - Sets the shape of the ends of open lines
+// 			     (corresponding to the 'J' operator).
+//
+// The line cap, line join, miter limit and dash pattern are kept in the
+// Cairo context, cairo_save() and cairo_restore() handle them for q and Q.
+//
+
+void 						  // O - Void
+device_set_line_cap(p2c_device_t *dev, 		// I - Active Rendering Context
+		    double cap)			// I - 0 butt, 1 round, 2 square
+{
+  if (g_verbose)
+    fprintf(stderr, "DEBUG: Setting line cap to: %f\n", cap);
+
+  // Other values are not valid and keep the current cap.
+  if (cap == 0.0)
+    cairo_set_line_cap(dev->cr, CAIRO_LINE_CAP_BUTT);
+  else if (cap == 1.0)
+    cairo_set_line_cap(dev->cr, CAIRO_LINE_CAP_ROUND);
+  else if (cap == 2.0)
+    cairo_set_line_cap(dev->cr, CAIRO_LINE_CAP_SQUARE);
+}
+
+//
+// 'device_set_line_join()' - Sets the shape of the corners of lines
+// 			      (corresponding to the 'j' operator).
+//
+
+void 						  // O - Void
+device_set_line_join(p2c_device_t *dev, 	// I - Active Rendering Context
+		     double join)		// I - 0 miter, 1 round, 2 bevel
+{
+  if (g_verbose)
+    fprintf(stderr, "DEBUG: Setting line join to: %f\n", join);
+
+  // Other values are not valid and keep the current join.
+  if (join == 0.0)
+    cairo_set_line_join(dev->cr, CAIRO_LINE_JOIN_MITER);
+  else if (join == 1.0)
+    cairo_set_line_join(dev->cr, CAIRO_LINE_JOIN_ROUND);
+  else if (join == 2.0)
+    cairo_set_line_join(dev->cr, CAIRO_LINE_JOIN_BEVEL);
+}
+
+//
+// 'device_set_miter_limit()' - Sets the limit for the length of mitered
+// 				corners (corresponding to the 'M' operator).
+//
+
+void 						  // O - Void
+device_set_miter_limit(p2c_device_t *dev, 	// I - Active Rendering Context
+		       double limit)		// I - Miter limit
+{
+  if (g_verbose)
+    fprintf(stderr, "DEBUG: Setting miter limit to: %f\n", limit);
+
+  // Cairo bevels every corner for a limit below 1, the same as for 1.
+  // A negative limit keeps the current one.
+  if (limit >= 0.0 && limit <= DBL_MAX)
+    cairo_set_miter_limit(dev->cr, limit);
+}
+
+//
+// 'device_set_line_dash()' - Sets the dash pattern of lines
+// 			      (corresponding to the 'd' operator).
+//
+
+void 						  // O - Void
+device_set_line_dash(p2c_device_t *dev, 	// I - Active Rendering Context
+		     const double *dashes,	// I - Lengths of dashes and gaps
+		     size_t num_dashes,		// I - Number of lengths, 0 for a solid line
+		     double phase)		// I - Distance into the pattern to start at
+{
+  double total = 0.0;
+
+  if (g_verbose)
+    fprintf(stderr, "DEBUG: Setting line dash with %zu values, phase %f\n",
+		     num_dashes, phase);
+
+  // Cairo stops drawing after a negative length or a pattern of only zeros,
+  // so such a pattern (and one that is not finite) keeps the current dash.
+  for (size_t i = 0; i < num_dashes; i ++)
+  {
+    if (!(dashes[i] >= 0.0 && dashes[i] <= DBL_MAX))
+      return;
+
+    total += dashes[i];
+  }
+
+  if (num_dashes > 0 && !(total > 0.0 && total <= DBL_MAX))
+    return;
+
+  if (num_dashes > INT_MAX || !(phase >= -DBL_MAX && phase <= DBL_MAX))
+    return;
+
+  cairo_set_dash(dev->cr, dashes, (int)num_dashes, phase);
 }
 
 //

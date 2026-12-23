@@ -58,6 +58,9 @@ typedef struct parser_context_s
   operand_t     *operands;
   size_t        num_operands;
   size_t        operand_capacity;
+  bool          has_array;		  // The operands include an array
+  size_t        array_start;		// First operand of the last array
+  size_t        array_end;		  // Operand after the last array
 } parser_context_t;
 
 
