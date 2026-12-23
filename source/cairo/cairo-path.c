@@ -54,7 +54,7 @@ device_move_to(p2c_device_t *dev,		// I - Active Rendering Context
 	       double x, double y)		// I - X and Y coordinates
 {
   if (g_verbose) 
-    printf("DEBUG: Path Move To (%f, %f)\n", x, y);
+    fprintf(stderr, "DEBUG: Path Move To (%f, %f)\n", x, y);
 
   // Updates Cairo's current point.
   cairo_move_to(dev->cr, x, y);
@@ -69,7 +69,7 @@ device_line_to(p2c_device_t *dev, 		// I - Active Rendering Context
 	       double x, double y)		// I - X and Y coordinates
 {
   if (g_verbose) 
-    printf("DEBUG: Path Line To (%f, %f)\n", x, y);
+    fprintf(stderr, "DEBUG: Path Line To (%f, %f)\n", x, y);
 
   // Draws a line in the current path.
   cairo_line_to(dev->cr, x, y);
@@ -86,7 +86,7 @@ device_curve_to(p2c_device_t *dev, 		// I - Active Rendering Context
 		double x3, double y3)		// I - End Point coordinates
 {
   if (g_verbose) 
-    printf("DEBUG: Path Curve To (%f,%f %f,%f %f,%f)\n", x1, y1, x2, y2, x3, y3);
+    fprintf(stderr, "DEBUG: Path Curve To (%f,%f %f,%f %f,%f)\n", x1, y1, x2, y2, x3, y3);
 
   // Adds a curve using two control points (x1,y1), (x2,y2) and an endpoint (x3,y3).
   cairo_curve_to(dev->cr, x1, y1, x2, y2, x3, y3);
@@ -102,7 +102,7 @@ device_rectangle(p2c_device_t *dev, 		// I - Active Rendering Context
 		 double w, double h)		// I - Width and Height of Rectangle
 {
   if (g_verbose) 
-    printf("DEBUG: Path Rectangle (%f,%f size %f x %f)\n", x, y, w, h);
+    fprintf(stderr, "DEBUG: Path Rectangle (%f,%f size %f x %f)\n", x, y, w, h);
 
   // Defines a rectangle at (x,y) with width w and height h.
   cairo_rectangle(dev->cr, x, y, w, h);
@@ -116,7 +116,7 @@ void 						  // O - Void
 device_close_path(p2c_device_t *dev)		// I - Active Rendering Context
 {
   if (g_verbose) 
-    printf("DEBUG: Path Close\n");
+    fprintf(stderr, "DEBUG: Path Close\n");
 
   // Draw a line back to start
   cairo_close_path(dev->cr);
@@ -133,7 +133,7 @@ void 						  // O - Void
 device_stroke(p2c_device_t *dev)		// I - Active Rendering Context
 {
   if (g_verbose) 
-    printf("DEBUG: Paint Stroke\n");
+    fprintf(stderr, "DEBUG: Paint Stroke\n");
 
   // Prepare Cairo with the current stroke color and transparency.
   _apply_stroke_color(dev);
@@ -150,7 +150,7 @@ void 						  // O - Void
 device_fill(p2c_device_t *dev)			// I - Active Rendering Context	
 {
   if (g_verbose) 
-    printf("DEBUG: Paint Fill\n");
+    fprintf(stderr, "DEBUG: Paint Fill\n");
 
   // Prepare Cairo with the current fill color and transparency.
   _apply_fill_color(dev);
@@ -169,7 +169,7 @@ void 						  // O - Void
 device_fill_preserve(p2c_device_t *dev)		// I - Active Rendering Context
 {
   if (g_verbose) 
-    printf("DEBUG: Paint Fill Preserve\n");
+    fprintf(stderr, "DEBUG: Paint Fill Preserve\n");
 
   // Prepare Cairo with the current fill color and transparency.
   _apply_fill_color(dev);
@@ -186,7 +186,7 @@ void 						  // O - Void
 device_fill_even_odd(p2c_device_t *dev)		// I - Active Rendering Context
 {
   if (g_verbose) 
-    printf("DEBUG: Paint Fill (Even/Odd Rule)\n");
+    fprintf(stderr, "DEBUG: Paint Fill (Even/Odd Rule)\n");
 
   // Prepare Cairo with the current fill color and transparency.
   _apply_fill_color(dev);
@@ -209,7 +209,7 @@ void 							  // O - Void
 device_fill_preserve_even_odd(p2c_device_t *dev)	// I - Active Rendering Context
 {
   if (g_verbose) 
-    printf("DEBUG: Paint Fill Preserve (Even/Odd Rule)\n");
+    fprintf(stderr, "DEBUG: Paint Fill Preserve (Even/Odd Rule)\n");
 
   // Prepare Cairo with the current fill color and transparency.
   _apply_fill_color(dev);
@@ -235,7 +235,7 @@ void 						  // O - Void
 device_clip(p2c_device_t *dev)			// I - Active Rendering Context
 {
   if (g_verbose) 
-    printf("DEBUG: Set Clip Path\n");
+    fprintf(stderr, "DEBUG: Set Clip Path\n");
 
   // Ensure the Non-Zero rule is used for the clip.
   cairo_set_fill_rule(dev->cr, CAIRO_FILL_RULE_WINDING);
@@ -256,7 +256,7 @@ void 						  // O - Void
 device_clip_even_odd(p2c_device_t *dev)		// I - Active Rendering Context
 {
   if (g_verbose) 
-    printf("DEBUG: Set Clip Path (Even/Odd Rule)\n");
+    fprintf(stderr, "DEBUG: Set Clip Path (Even/Odd Rule)\n");
 
   // Set the Even-Odd rule for the clip.
   cairo_set_fill_rule(dev->cr, CAIRO_FILL_RULE_EVEN_ODD);

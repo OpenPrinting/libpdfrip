@@ -11,14 +11,144 @@
 // --- Device LifeCycle Functions ---
 
 //
-// 'device_create()' - Initializes the Cairo rendering environment. 
-// 		       Sets up the pixel surface, coordinate system, and 
-// 		       initial graphics state
+// 'device_page_size()' - Get the size of the visible page area after the
+//                        page /Rotate is applied.
 //
 
-p2c_device_t*				  
-device_create(pdfrip_page_t *page, 	
-	      int dpi)			
+void
+device_page_size(pdfrip_page_t *page,	// I - Page
+                 double        *width,	// O - Width in points
+                 double        *height)	// O - Height in points
+{
+  double	w = page->mediaBox.x2 - page->mediaBox.x1,
+		h = page->mediaBox.y2 - page->mediaBox.y1;
+  bool		sideways = page->rotate == 90 || page->rotate == 270;
+
+  *width  = sideways ? h : w;
+  *height = sideways ? w : h;
+}
+
+//
+// 'device_page_matrix()' - Compute the transform from PDF user space to device
+//                          pixels for a page placed on an output surface.
+//
+
+void
+device_page_matrix(
+    pdfrip_page_t         *page,	// I - Page
+    const p2c_placement_t *place,	// I - Placement on the output
+    cairo_matrix_t        *matrix)	// O - User space to device matrix
+{
+  double	w = page->mediaBox.x2 - page->mediaBox.x1,
+		h = page->mediaBox.y2 - page->mediaBox.y1;
+  cairo_matrix_t m;			// Rotation or PDF to page matrix
+
+  // Each step below is applied before the previous ones, i.e. the steps go
+  // from device space towards PDF user space
+  cairo_matrix_init_identity(matrix);
+
+  // Mirror the output (back side of duplex sheets)
+  if (place->flip_x)
+  {
+    cairo_matrix_translate(matrix, place->width, 0.0);
+    cairo_matrix_scale(matrix, -1.0, 1.0);
+  }
+
+  if (place->flip_y)
+  {
+    cairo_matrix_translate(matrix, 0.0, place->height);
+    cairo_matrix_scale(matrix, 1.0, -1.0);
+  }
+
+  // Points to pixels, then position and scale the rotated page
+  cairo_matrix_scale(matrix, place->xdpi / 72.0, place->ydpi / 72.0);
+  cairo_matrix_translate(matrix, place->x, place->y);
+  cairo_matrix_scale(matrix, place->scale, place->scale);
+
+  // Rotate the page clockwise, keeping its top-left corner at the origin
+  switch (place->rotate)
+  {
+    case 90 :
+        cairo_matrix_init(&m, 0.0, 1.0, -1.0, 0.0, h, 0.0);
+        break;
+    case 180 :
+        cairo_matrix_init(&m, -1.0, 0.0, 0.0, -1.0, w, h);
+        break;
+    case 270 :
+        cairo_matrix_init(&m, 0.0, -1.0, 1.0, 0.0, 0.0, w);
+        break;
+    default :
+        cairo_matrix_init_identity(&m);
+        break;
+  }
+
+  cairo_matrix_multiply(matrix, &m, matrix);
+
+  // PDF user space has its origin at the bottom left of the page and y up
+  cairo_matrix_init(&m, 1.0, 0.0, 0.0, -1.0, -page->mediaBox.x1, page->mediaBox.y2);
+  cairo_matrix_multiply(matrix, &m, matrix);
+}
+
+//
+// 'device_create()' - Create a device drawing a page to an ARGB image surface
+//                     the size of the page at the given resolution.
+//
+
+p2c_device_t*				  // O - Device or NULL on error
+device_create(pdfrip_page_t *page, 	// I - Page
+	      int dpi)			// I - Resolution in DPI
+{
+  p2c_placement_t	place = { 0 };	// Page placement
+  cairo_matrix_t	matrix;		// User space to device matrix
+  cairo_surface_t	*surface;	// Image surface
+  p2c_device_t		*dev;		// Device
+  double		width, height;	// Page size in points
+
+  // Calculate scale factor based on target DPI (PDF base is 72 DPI)
+  double scale = dpi / 72.0;
+
+  device_page_size(page, &width, &height);
+
+  place.xdpi   = place.ydpi = dpi;
+  place.rotate = page->rotate;
+  place.scale  = 1.0;
+  place.width  = (unsigned)(width * scale);
+  place.height = (unsigned)(height * scale);
+
+  if (g_verbose)
+    fprintf(stderr, "DEBUG: Creating Cairo surface: %ux%u pixels (scale: %.2f)\n", place.width, place.height, scale);
+
+  surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, (int)place.width, (int)place.height);
+  if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS)
+  {
+    fprintf(stderr, "ERROR: Unable to create a %ux%u pixel surface: %s\n", place.width, place.height, cairo_status_to_string(cairo_surface_status(surface)));
+    cairo_surface_destroy(surface);
+    return (NULL);
+  }
+
+  device_page_matrix(page, &place, &matrix);
+
+  dev = device_create_for_surface(page, surface, &matrix);
+
+  // The device holds its own reference to the surface
+  cairo_surface_destroy(surface);
+
+  return (dev);
+}
+
+//
+// 'device_create_for_surface()' - Create a device drawing a page to a surface.
+//
+// The surface is painted white and drawing is clipped to the visible page
+// area.  "matrix" transforms PDF user space to surface coordinates, see
+// device_page_matrix().
+//
+
+p2c_device_t *				  // O - Device or NULL on error
+device_create_for_surface(
+    pdfrip_page_t        *page,		// I - Page
+    cairo_surface_t      *surface,	// I - Surface to draw to
+    const cairo_matrix_t *matrix)	// I - User space to surface matrix
 {
   p2c_device_t *dev = calloc(1, sizeof(p2c_device_t));
   if (!dev)
@@ -27,29 +157,27 @@ device_create(pdfrip_page_t *page,
     return (NULL);
   }
 
-  // Calculate scale factor based on target DPI (PDF base is 72 DPI)
-  double scale = dpi / 72.0;
-  double width = (page->mediaBox.x2 - page->mediaBox.x1) * scale;
-  double height = (page->mediaBox.y2 - page->mediaBox.y1) * scale;
-
-  if (g_verbose)
-    printf("DEBUG: Creating Cairo surface: %.2fx%.2f pixels (scale: %.2f)\n", width, height, scale);
-
   dev->num_fonts = 0;
   
   dev->page_obj = page->object; 
 
-  dev->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, (int)width, (int)height);
-  if (cairo_surface_status(dev->surface) != CAIRO_STATUS_SUCCESS)
+  dev->surface = cairo_surface_reference(surface);
+  dev->cr      = cairo_create(surface);
+
+  if (cairo_status(dev->cr) != CAIRO_STATUS_SUCCESS)
   {
-    free(dev);
-    return NULL;
+    fprintf(stderr, "ERROR: Unable to draw to the surface: %s\n", cairo_status_to_string(cairo_status(dev->cr)));
+    device_destroy(dev);
+    return (NULL);
   }
 
-  dev->cr = cairo_create(dev->surface);
-  cairo_scale(dev->cr, scale, scale);
-  cairo_translate(dev->cr, 0, page->mediaBox.y2 - page->mediaBox.y1); 
-  cairo_scale(dev->cr, 1.0, -1.0); 
+  // Start with a blank sheet
+  cairo_set_source_rgb(dev->cr, 1.0, 1.0, 1.0);
+  cairo_paint(dev->cr);
+
+  cairo_set_matrix(dev->cr, matrix);
+  cairo_rectangle(dev->cr, page->mediaBox.x1, page->mediaBox.y1, page->mediaBox.x2 - page->mediaBox.x1, page->mediaBox.y2 - page->mediaBox.y1);
+  cairo_clip(dev->cr);
 
   dev->gstack[0] = (graphics_state_t)
   {
@@ -79,9 +207,6 @@ device_create(pdfrip_page_t *page,
   cairo_matrix_init_identity(&dev->gstack[0].text_matrix);
   cairo_matrix_init_identity(&dev->gstack[0].text_line_matrix);
   dev->gstack_ptr = 0;
-
-  cairo_set_source_rgb(dev->cr, 1.0, 1.0, 1.0);
-  cairo_paint(dev->cr);
 
   return (dev);
 }
@@ -202,7 +327,7 @@ device_save_to_png(p2c_device_t *dev, 		// I - Active Rendering context
 		   const char *filename)	// I - File path where PNG will be saved
 {
   if (g_verbose)
-    printf("DEBUG: Writing surface to PNG: %s\n", filename);
+    fprintf(stderr, "DEBUG: Writing surface to PNG: %s\n", filename);
 
   // Use Cairo's built-in utility to write the image surface to the filesystem
   if (cairo_surface_write_to_png(dev->surface, filename) != CAIRO_STATUS_SUCCESS)

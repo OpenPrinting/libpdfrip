@@ -24,6 +24,39 @@ typedef struct
 static const char *input_path = "testfiles/input/";
 static const char *output_path = "testfiles/renderer-output/text/";
 
+static int
+shell_quote(char *quoted, size_t quoted_size, const char *value)
+{
+  size_t used = 0;
+
+  if (quoted_size < 3)
+    return (0);
+
+  quoted[used++] = '\'';
+  for (const char *ch = value; *ch; ch++)
+  {
+    if (*ch == '\'')
+    {
+      if (quoted_size - used < 6)
+        return (0);
+      memcpy(quoted + used, "'\\''", 4);
+      used += 4;
+    }
+    else
+    {
+      if (quoted_size - used < 3)
+        return (0);
+      quoted[used++] = *ch;
+    }
+  }
+
+  if (quoted_size - used < 2)
+    return (0);
+  quoted[used++] = '\'';
+  quoted[used] = '\0';
+  return (1);
+}
+
 /* --- ORIGINAL MANUAL TEST ARRAY (Commented Out) ---
  * Use this structure if you want to define specific flags or
  * output names for individual files.
@@ -68,10 +101,17 @@ static renderer_test_t manual_tests[] =
 };
 
 // Main()
-int main(void)
+int main(int argc, char *argv[])
 {
   int status = 0;
   char command[2048];
+  char quoted_renderer[1024];
+
+  if (argc != 2 || !shell_quote(quoted_renderer, sizeof(quoted_renderer), argv[1]))
+  {
+    fprintf(stderr, "Usage: %s <pdf2cairo executable>\n", argv[0]);
+    return (1);
+  }
 
   puts(" --- Running PDF2Cairo Renderer Tests --- ");
 
@@ -91,8 +131,9 @@ int main(void)
     testBegin(" Manual Test: %s", manual_tests[i].description);
     
     // Construct command with specific flags (o, d, or T)
-    snprintf(command, sizeof(command), "./source/tools/pdf2cairo/pdf2cairo %s \"%s%s\"",
-             manual_tests[i].input_args, input_path, manual_tests[i].input_file);
+    snprintf(command, sizeof(command), "%s %s \"%s%s\"",
+             quoted_renderer, manual_tests[i].input_args, input_path,
+             manual_tests[i].input_file);
 
     if (strcmp(manual_tests[i].output_option, "o") == 0) {
       strncat(command, " -o ", sizeof(command) - strlen(command) - 1);

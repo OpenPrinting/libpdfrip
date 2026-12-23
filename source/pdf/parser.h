@@ -69,6 +69,15 @@ typedef struct parser_context_s
  */
 void process_content_stream(p2c_device_t *dev, pdfrip_page_t *page_data);
 
+/**
+ * @brief Loads the fonts and XObjects of a page and draws it with a device
+ *
+ * @param[in] dev The rendering device to draw with
+ * @param[in] page The page to draw.
+ * @return true on success, false if the page cannot be drawn
+ */
+bool pdfrip_render_page(p2c_device_t *dev, pdfrip_page_t *page);
+
 // Read the content stream of a form XObject or Type 3 glyph into memory
 bool pdf_content_load(pdf_content_t *content, pdfio_obj_t *obj);
 void pdf_content_free(pdf_content_t *content);

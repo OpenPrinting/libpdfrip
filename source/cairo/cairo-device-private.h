@@ -18,11 +18,26 @@ typedef struct cairo_device_s p2c_device_t;
 typedef struct pdfrip_page_s pdfrip_page_t;
 typedef struct operand_s operand_t;
 typedef struct p2c_font_s p2c_font_t;
+
+// Placement of a page on an output surface
+typedef struct p2c_placement_s
+{
+  double	xdpi, ydpi;		// Output resolution
+  int		rotate;			// Clockwise page rotation (0, 90, 180, or 270)
+  double	scale;			// Scaling of the rotated page
+  double	x, y;			// Top-left corner of the scaled page, in points
+					// from the top-left corner of the output
+  unsigned	width, height;		// Output size in pixels
+  bool		flip_x, flip_y;		// Mirror the output (duplex back side)
+} p2c_placement_t;
 	
 void device_transform(p2c_device_t *dev, double a, double b, double c, double d, double e, double f);
 
 // --- Device Lifecycle ---
+void device_page_size(pdfrip_page_t *page, double *width, double *height);
+void device_page_matrix(pdfrip_page_t *page, const p2c_placement_t *place, cairo_matrix_t *matrix);
 p2c_device_t *device_create(pdfrip_page_t *page, int dpi);
+p2c_device_t *device_create_for_surface(pdfrip_page_t *page, cairo_surface_t *surface, const cairo_matrix_t *matrix);
 void device_destroy(p2c_device_t *dev);
 void device_save_to_png(p2c_device_t *dev, const char *filename);
 
