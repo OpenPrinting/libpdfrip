@@ -562,8 +562,18 @@ handle_S(parser_context_t *ctx)
   device_stroke(ctx->device);
 }
 
-static void 
-handle_f(parser_context_t *ctx) 
+static void
+handle_s(parser_context_t *ctx)
+{
+  if (g_verbose)
+    fprintf(stderr, "DEBUG: Operator s (Close and Stroke Path)\n");
+
+  device_close_path(ctx->device);
+  device_stroke(ctx->device);
+}
+
+static void
+handle_f(parser_context_t *ctx)
 {
   if (g_verbose) 
     fprintf(stderr, "DEBUG: Operator f (Fill Path)\n");
@@ -625,8 +635,9 @@ static void
 handle_n(parser_context_t *ctx) 
 {
   if (g_verbose) 
-    fprintf(stderr, "DEBUG: Operator n (New Path / No-Op)\n");
-  // This is a no-op for our device, as paths are implicitly started.
+    fprintf(stderr, "DEBUG: Operator n (End Path)\n");
+
+  device_end_path(ctx->device);
 }
 
 static void 
@@ -841,6 +852,7 @@ handle_Do(parser_context_t *ctx)
 
     device_rectangle(dev, x0, y0, x1 - x0, y1 - y0);
     device_clip(dev);
+    device_end_path(dev);
   }
 
   dev->forms[dev->num_forms ++] = xobj;
@@ -881,6 +893,7 @@ static const pdf_operator_t operator_table[] =
   {"CS", 	handle_CS},
   {"Do", 	handle_Do},
   {"ET", 	handle_ET},
+  {"F", 	handle_f},		// Obsolete equivalent of f
   {"G", 	handle_G},
   {"K", 	handle_K},
   {"Q", 	handle_Q},
@@ -920,6 +933,7 @@ static const pdf_operator_t operator_table[] =
   {"q", 	handle_q},
   {"re", 	handle_re},
   {"rg", 	handle_rg},
+  {"s", 	handle_s},
   {"v", 	handle_v},
   {"w", 	handle_w},
   {"y", 	handle_y},

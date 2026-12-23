@@ -66,6 +66,7 @@ void device_fill(p2c_device_t *dev);
 void device_fill_preserve(p2c_device_t *dev);
 void device_fill_even_odd(p2c_device_t *dev);
 void device_fill_preserve_even_odd(p2c_device_t *dev);
+void device_end_path(p2c_device_t *dev);
 
 // --- Clipping Paths ---
 void device_clip(p2c_device_t *dev);
