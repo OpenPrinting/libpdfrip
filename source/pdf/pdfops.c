@@ -8,6 +8,8 @@
 
 #include "pdfops-private.h"
 
+#define PDF_MAX_DEPTH 32	// Maximum depth of the page tree
+
 //
 // 'getPDFdata()' - get all metadata of PDF file
 //
@@ -87,6 +89,30 @@ freePDFdoc(pdfrip_doc_t *PDF_data)	// I - ripPDF doc
 }
 
 //
+// 'pdf_page_get_inherited()' - Find the page tree node that holds an
+//                              inheritable attribute, starting at the page.
+//
+
+static pdfio_dict_t *			  // O - Dictionary with the key or NULL
+pdf_page_get_inherited(pdfio_dict_t *dict,	// I - Page dictionary
+                       const char   *key)	// I - Key
+{
+  pdfio_valtype_t type;
+
+  // The depth limit guards against /Parent loops
+  for (int depth = 0; dict && depth < PDF_MAX_DEPTH; depth ++)
+  {
+    type = pdfioDictGetType(dict, key);
+    if (type != PDFIO_VALTYPE_NONE && type != PDFIO_VALTYPE_NULL)
+      return (dict);
+
+    dict = pdfioObjGetDict(pdfioDictGetObj(dict, "Parent"));
+  }
+
+  return (NULL);
+}
+
+//
 // 'getPageData()' - get Page data from PDF
 //
 
@@ -99,14 +125,16 @@ getPageData(pdfrip_doc_t *pdf_doc,	// I - PDF file
   page->parent_doc = pdf_doc;
   page->object = pdfioFileGetPage(pdf_doc->pdf, page_number);
   page->object_dict = pdfioObjGetDict(page->object);
-  page->resources_dict = pdfioDictGetDict(page->object_dict, "Resources");
+
+  // Resources, MediaBox and CropBox can be inherited from the page tree
+  page->resources_dict = pdf_dict_get_dict(pdf_page_get_inherited(page->object_dict, "Resources"), "Resources");
 
   if(!pdfioDictGetRect(page->object_dict, "TrimBox", &page->mediaBox) && 
       !pdfioDictGetRect(page->object_dict, "BleedBox", &page->mediaBox))
   {
-    if(!pdfioDictGetRect(page->object_dict, "CropBox", &page->mediaBox))
+    if(!pdfioDictGetRect(pdf_page_get_inherited(page->object_dict, "CropBox"), "CropBox", &page->mediaBox))
     {
-      pdfioDictGetRect(page->object_dict, "MediaBox", &page->mediaBox);
+      pdfioDictGetRect(pdf_page_get_inherited(page->object_dict, "MediaBox"), "MediaBox", &page->mediaBox);
     } 
   }
 

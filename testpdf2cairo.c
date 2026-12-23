@@ -63,6 +63,8 @@ static renderer_test_t manual_tests[] =
   { "Arabic text", "non-latin-text/non-latin tcs/output files/output_text_arabic.pdf", "", "T", ""},
   { "Greek text", "non-latin-text/non-latin tcs/output files/output_text_greek.pdf", "", "T", ""},
   { "Russian text", "non-latin-text/non-latin tcs/output files/output_text_russian.pdf", "", "T", ""},
+  { "Inherited Resources", 	"pages/inherited_resources.pdf", 	"", "T", ""},
+  { "No Resources", 		"pages/no_resources.pdf", 		"", "T", ""},
 };
 
 // Main()

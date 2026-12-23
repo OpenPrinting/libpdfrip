@@ -235,15 +235,6 @@ main(int argc, 		// I - Number of command-line args
       // this sets the current page being worked upon into the context(dev will act as context)
       dev->page_obj = page->object;
 
-      if(!page->resources_dict)
-      { 
-	fprintf(stderr, "ERROR: PDF file is not correct, No Resource dictionary");
-        device_destroy(dev);
-        freePageData(page);
-        freePDFdoc(PDF_doc);
-	return 1;
-      }
-
       // Load the font glyphs to dev
       dev->font_dict = pdfioDictGetDict(page->resources_dict, "Font");
       pdfio_valtype_t font_structure = pdfioDictGetType(page->resources_dict, "Font");
