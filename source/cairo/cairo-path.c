@@ -7,6 +7,7 @@
 //
 
 #include "cairo-private.h"
+#include <math.h>
 
 // --- Internal Helper Functions ---
 
@@ -41,6 +42,15 @@ _apply_stroke_color(p2c_device_t *dev)		// I - Active Rendering Context
 
   // Sets Cairo source to the current stroke color settings.
   cairo_set_source_rgba(dev->cr, gs->stroke_rgb[0], gs->stroke_rgb[1], gs->stroke_rgb[2], gs->stroke_alpha);
+
+  // Line width 0 is the thinnest line that can be drawn, 1 pixel wide
+  if (gs->line_width == 0.0)
+  {
+    cairo_matrix_t m;
+
+    cairo_get_matrix(dev->cr, &m);
+    cairo_set_line_width(dev->cr, 1.0 / sqrt(fabs(m.xx * m.yy - m.xy * m.yx)));
+  }
 }
 
 // --- Path Construction ---
