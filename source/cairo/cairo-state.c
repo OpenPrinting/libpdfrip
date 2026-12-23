@@ -279,44 +279,33 @@ device_set_graphics_state(p2c_device_t *dev, 		// I - Active Rendering Context
     return;
 
   // Locate the "ExtGState" sub-dictionary within the resources.
-  pdfio_obj_t *extgstate_obj = pdfioDictGetObj(res_dict, "ExtGState");
-  if (!extgstate_obj) 
-    return;
-
-  // Get the dictionary representation of the ExtGState collection.
-  pdfio_dict_t *extgstate_dict = pdfioObjGetDict(extgstate_obj);
+  pdfio_dict_t *extgstate_dict = pdf_dict_get_dict(res_dict, "ExtGState");
   if (!extgstate_dict) 
     return;
 
-  // Look up the specific graphics state object by the provided name.
-  pdfio_obj_t *gs_obj = pdfioDictGetObj(extgstate_dict, name);
-  if (!gs_obj) 
-    return;
-
-  // Get the actual dictionary containing the graphics parameters
-  pdfio_dict_t *gs_dict = pdfioObjGetDict(gs_obj);
+  // Look up the specific graphics state dictionary by the provided name.
+  pdfio_dict_t *gs_dict = pdf_dict_get_dict(extgstate_dict, name);
   if (!gs_dict) 
     return;
 
   // Access the current graphics state at the top of the stack.
   graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
-  pdfio_obj_t *val_obj;
 
   // Check for Line Width (LW). If present, update the device's line width.
-  if ((val_obj = pdfioDictGetObj(gs_dict, "LW")) != NULL)
-    device_set_line_width(dev, pdfioObjGetNumber(val_obj));
+  if (pdfioDictGetType(gs_dict, "LW") == PDFIO_VALTYPE_NUMBER)
+    device_set_line_width(dev, pdfioDictGetNumber(gs_dict, "LW"));
 
   // Check for Fill Alpha (ca). Sets transparency for fill operations.
-  if ((val_obj = pdfioDictGetObj(gs_dict, "ca")) != NULL)
+  if (pdfioDictGetType(gs_dict, "ca") == PDFIO_VALTYPE_NUMBER)
   {
-    gs->fill_alpha = pdfioObjGetNumber(val_obj);
+    gs->fill_alpha = pdfioDictGetNumber(gs_dict, "ca");
     if (g_verbose) fprintf(stderr, "DEBUG: Set fill alpha to %f\n", gs->fill_alpha);
   }
 
   // Check for Stroke Alpha (CA). Sets transparency for stroke operations.
-  if ((val_obj = pdfioDictGetObj(gs_dict, "CA")) != NULL)
+  if (pdfioDictGetType(gs_dict, "CA") == PDFIO_VALTYPE_NUMBER)
   {
-    gs->stroke_alpha = pdfioObjGetNumber(val_obj);
+    gs->stroke_alpha = pdfioDictGetNumber(gs_dict, "CA");
     if (g_verbose) fprintf(stderr, "DEBUG: Set stroke alpha to %f\n", gs->stroke_alpha);
   }
 }
