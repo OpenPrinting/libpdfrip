@@ -1301,12 +1301,6 @@ pdfrip_render_page(p2c_device_t  *dev,	// I - Device to draw with
   // this sets the current page being worked upon into the context(dev will act as context)
   dev->page_obj = page->object;
 
-  if (!page->resources_dict)
-  {
-    fprintf(stderr, "ERROR: PDF file is not correct, No Resource dictionary\n");
-    return (false);
-  }
-
   // Load the font glyphs to dev
   if ((dev->font_dict = pdf_dict_get_dict(page->resources_dict, "Font")) == NULL)
   {

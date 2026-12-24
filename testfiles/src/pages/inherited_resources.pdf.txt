@@ -1,0 +1,74 @@
+#
+# Source of the sample file testfiles/input/pages/inherited_resources.pdf.
+# Generate the PDF file with testfiles/tools/mkpdf.py.
+#
+# Copyright 2026 Gati Varshney
+#
+# Licensed under Apache License v2.0.  See the file "LICENSE" for more
+# information.
+#
+# Two pages, 300 x 200 points.  /Resources (an indirect object) and /MediaBox
+# are on the root /Pages node, two levels above the pages.  Page 1 inherits
+# both.  Page 2 has its own /Resources as an indirect object and inherits
+# only /MediaBox.  Each page shows a label and a filled rectangle.  The fonts
+# are the standard fonts Helvetica and Courier, named but not embedded.
+#
+
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+
+# Root of the page tree, with the inherited /Resources and /MediaBox
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 2 /Resources 8 0 R /MediaBox [0 0 300 200] >>
+endobj
+
+3 0 obj
+<< /Type /Pages /Parent 2 0 R /Kids [4 0 R 5 0 R] /Count 2 >>
+endobj
+
+# Page 1: no /Resources and no /MediaBox of its own
+4 0 obj
+<< /Type /Page /Parent 3 0 R /Contents 6 0 R >>
+endobj
+
+# Page 2: own /Resources as an indirect object
+5 0 obj
+<< /Type /Page /Parent 3 0 R /Resources 9 0 R /Contents 7 0 R >>
+endobj
+
+# Content of page 1: label and a red rectangle
+6 0 obj
+<< >>
+stream
+BT /F1 18 Tf 20 150 Td (Inherited Resources) Tj ET
+1 0 0 rg 20 20 100 60 re f
+endstream
+endobj
+
+# Content of page 2: label and a blue rectangle
+7 0 obj
+<< >>
+stream
+BT /F1 18 Tf 20 150 Td (Indirect Resources) Tj ET
+0 0 1 rg 20 20 100 60 re f
+endstream
+endobj
+
+# Resources of the root /Pages node: /F1 is Helvetica
+8 0 obj
+<< /Font << /F1 10 0 R >> >>
+endobj
+
+# Resources of page 2: /F1 is Courier
+9 0 obj
+<< /Font << /F1 11 0 R >> >>
+endobj
+
+10 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+
+11 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj

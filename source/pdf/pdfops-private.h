@@ -50,6 +50,7 @@ void freePageData(pdfrip_page_t *page);
 // Dictionary helpers that also follow indirect references ("7 0 R")
 pdfio_dict_t  *pdf_dict_get_dict(pdfio_dict_t *dict, const char *key);
 pdfio_array_t *pdf_dict_get_array(pdfio_dict_t *dict, const char *key);
+pdfio_dict_t  *pdf_page_get_resources(pdfio_obj_t *page_obj);
 unsigned char *pdf_read_stream(pdfio_obj_t *obj, bool decode, size_t *size);
 
 // Image XObjects

@@ -109,6 +109,19 @@ page_get_inherited(pdfio_dict_t *dict,	// I - Page dictionary
 }
 
 //
+// 'pdf_page_get_resources()' - Get the Resources of a page, following an
+//                              indirect reference and the page tree.
+//
+
+pdfio_dict_t *				  // O - Resources dictionary, NULL if none
+pdf_page_get_resources(pdfio_obj_t *page_obj)	// I - Page object
+{
+  pdfio_dict_t	*dict = page_get_inherited(pdfioObjGetDict(page_obj), "Resources");
+
+  return (dict ? pdf_dict_get_dict(dict, "Resources") : NULL);
+}
+
+//
 // 'page_get_box()' - Get an inheritable page box with its corners in order.
 //
 
