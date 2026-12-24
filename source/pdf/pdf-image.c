@@ -159,6 +159,21 @@ colorspace_from_array(pdfio_dict_t       *resources,
   return false;
 }
 
+//
+// 'colorspace_from_dict()' - Parse the /ColorSpace of an image or a shading.
+//
+
+bool
+colorspace_from_dict(pdfio_dict_t       *resources,
+                     pdfio_dict_t       *dict,
+                     image_colorspace_t *cs)
+{
+  const char *name = pdfioDictGetName(dict, "ColorSpace");
+
+  return name ? colorspace_from_name(resources, name, cs, 0) :
+         colorspace_from_array(resources, pdf_dict_get_array(dict, "ColorSpace"), cs, 0);
+}
+
 static void
 jpeg_error_exit(j_common_ptr cinfo)
 {
@@ -397,7 +412,7 @@ to_byte(double v)
 // 'pixel_to_rgb()' - Convert the decoded components of one pixel to RGB.
 //
 
-static void
+void
 pixel_to_rgb(const image_colorspace_t *cs,
              const double             *v,
              unsigned char            rgb[3])
@@ -602,9 +617,7 @@ pdf_draw_image(p2c_device_t *dev,
     return;
   }
 
-  have_cs = pdfioDictGetName(dict, "ColorSpace") ?
-            colorspace_from_name(resources, pdfioDictGetName(dict, "ColorSpace"), &cs, 0) :
-            colorspace_from_array(resources, pdf_dict_get_array(dict, "ColorSpace"), &cs, 0);
+  have_cs = colorspace_from_dict(resources, dict, &cs);
 
   if (!load_samples(obj, dict, have_cs ? cs.ncomps : 0, 8, &img))
     goto done;

@@ -945,6 +945,14 @@ handle_Do(parser_context_t *ctx)
   pdf_content_free(&content);
 }
 
+static void
+handle_sh(parser_context_t *ctx)
+{
+  if (!ctx->ignore_color && ctx->num_operands == 1 &&
+       ctx->operands[0].type == OP_TYPE_NAME)
+    pdf_draw_shading(ctx->device, ctx->resources, ctx->operands[0].value.name + 1);
+}
+
 // --- Dispatch Table and Logic ---
 
 // type for our handler functions
@@ -1014,6 +1022,7 @@ static const pdf_operator_t operator_table[] =
   {"re", 	handle_re},
   {"rg", 	handle_rg},
   {"s", 	handle_s},
+  {"sh", 	handle_sh},
   {"v", 	handle_v},
   {"w", 	handle_w},
   {"y", 	handle_y},
