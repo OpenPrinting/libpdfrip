@@ -181,6 +181,35 @@ testfiles/renderer-output/
 The raster tests write to `testfiles/renderer-output/raster/` and compare
 the raster pages read back with libcups to the PNG output.
 
+### Sample files with sources
+
+Some of the sample files in `testfiles/input/` are generated from plain text
+sources in `testfiles/src/`. The source of `testfiles/input/DIR/NAME.pdf` is
+`testfiles/src/DIR/NAME.pdf.txt`. These sources were written from scratch for
+this project. They contain no embedded fonts, no images and no other
+third-party material, and they are under the same license as the project
+(Apache License v2.0, see `LICENSE`).
+
+A source holds the PDF objects and content streams as readable text. The
+generator `testfiles/tools/mkpdf.py` (Python 3, standard library only) adds
+the stream lengths, the cross-reference table and the trailer. To write all
+of these sample files again from their sources:
+
+```
+python3 testfiles/tools/mkpdf.py
+```
+
+To check that the sample files match their sources without writing anything:
+
+```
+python3 testfiles/tools/mkpdf.py --check
+```
+
+To change one of these sample files or to add a new one, edit or add the
+source, run the generator and commit the source together with the PDF file.
+The format of a source is described at the top of `testfiles/tools/mkpdf.py`.
+The generator is not needed to build or to test the project.
+
 ## Contributing
 
 Contributions are welcomed. All pull requests must:

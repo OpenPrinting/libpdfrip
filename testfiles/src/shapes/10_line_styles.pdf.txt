@@ -1,0 +1,49 @@
+#
+# Source of the sample file testfiles/input/shapes/10_line_styles.pdf.
+# Generate the PDF file with testfiles/tools/mkpdf.py.
+#
+# Copyright 2026 Gati Varshney
+#
+# Licensed under Apache License v2.0.  See the file "LICENSE" for more
+# information.
+#
+# One page, 300 x 200 points, with blue stroked lines for the operators
+# d (dash pattern), J (line cap), j (line join) and M (miter limit).
+# No fonts and no images.
+#
+
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << >> >>
+endobj
+
+4 0 obj
+<< >>
+stream
+0 0 1 RG
+# Dash patterns: two dashed lines, a solid line inside q/Q, then a line
+# that is dashed again because Q restores the pattern
+8 w [30 10] 0 d 20 180 m 280 180 l S
+[20 5 5 5] 10 d 20 160 m 280 160 l S
+q [] 0 d 4 w 20 145 m 280 145 l S Q
+20 130 m 280 130 l S
+[] 0 d
+# Line caps: butt, round, projecting square
+14 w 0 J 40 105 m 110 105 l S
+1 J 130 105 m 200 105 l S
+2 J 220 105 m 270 105 l S
+0 J 10 w
+# Line joins: miter, round, bevel, and a miter join with miter limit 1
+0 j 20 20 m 50 80 l 80 20 l S
+1 j 90 20 m 120 80 l 150 20 l S
+2 j 160 20 m 190 80 l 220 20 l S
+0 j 1 M 230 20 m 255 80 l 280 20 l S
+endstream
+endobj
