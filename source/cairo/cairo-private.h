@@ -32,6 +32,8 @@ typedef enum
   CS_DEVICE_GRAY,
   CS_DEVICE_RGB,
   CS_DEVICE_CMYK,
+  CS_SEPARATION, // One tint value, 1 is full ink
+  CS_UNSUPPORTED,
 } p2c_colorspace_t;
 
 // Our internal graphics state structure

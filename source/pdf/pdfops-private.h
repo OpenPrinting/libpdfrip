@@ -53,6 +53,9 @@ pdfio_array_t *pdf_dict_get_array(pdfio_dict_t *dict, const char *key);
 pdfio_dict_t  *pdf_page_get_resources(pdfio_obj_t *page_obj);
 unsigned char *pdf_read_stream(pdfio_obj_t *obj, bool decode, size_t *size);
 
+// Number of components of a color space, 0 if it is not supported
+int pdf_get_colorspace(pdfio_dict_t *resources, const char *name, bool *subtractive);
+
 // Image XObjects
 void pdf_draw_image(p2c_device_t *dev, pdfio_obj_t *obj, pdfio_dict_t *resources);
 
