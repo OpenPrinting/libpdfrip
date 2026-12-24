@@ -1,0 +1,31 @@
+#
+# Source of the sample file testfiles/input/pages/no_resources.pdf.
+# Generate the PDF file with testfiles/tools/mkpdf.py.
+#
+# Copyright 2026 Gati Varshney
+#
+# Licensed under Apache License v2.0.  See the file "LICENSE" for more
+# information.
+#
+# One page, 300 x 200 points, without /Resources on the page and on its
+# parent.  The content is one filled green rectangle and needs no resources.
+#
+
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R >>
+endobj
+
+4 0 obj
+<< >>
+stream
+0 0.6 0 rg 20 20 100 60 re f
+endstream
+endobj
