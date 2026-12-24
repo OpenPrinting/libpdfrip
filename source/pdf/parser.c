@@ -491,7 +491,7 @@ handle_RG(parser_context_t *ctx)
 static void 
 handle_g(parser_context_t *ctx) 
 {
-  if (!ctx->ignore_color && ctx->num_operands == 1 && 
+  if (!ctx->ignore_color && ctx->num_operands == 1 &&
        ctx->operands[0].type == OP_TYPE_NUMBER) 
   {
     if (g_verbose) 
@@ -505,7 +505,7 @@ handle_g(parser_context_t *ctx)
 static void 
 handle_G(parser_context_t *ctx) 
 {
-  if (!ctx->ignore_color && ctx->num_operands == 1 && 
+  if (!ctx->ignore_color && ctx->num_operands == 1 &&
        ctx->operands[0].type == OP_TYPE_NUMBER) 
   {
     if (g_verbose) 
@@ -752,24 +752,81 @@ handle_cm(parser_context_t *ctx)
 static void 
 handle_cs(parser_context_t *ctx) 
 {
-  if (ctx->num_operands == 1 && 
+  if (!ctx->ignore_color && ctx->num_operands == 1 &&
        ctx->operands[0].type == OP_TYPE_NAME) 
   {
     if (g_verbose) 
       fprintf(stderr, "DEBUG: Operator cs (Set fill Color Space) with name %s\n", 
 		       ctx->operands[0].value.name);
+
+    device_set_fill_colorspace(ctx->device, ctx->resources, ctx->operands[0].value.name + 1); // +1 to skip leading '/'
   }
 }
 
 static void 
 handle_CS(parser_context_t *ctx) 
 {
-  if (ctx->num_operands == 1 && 
+  if (!ctx->ignore_color && ctx->num_operands == 1 &&
        ctx->operands[0].type == OP_TYPE_NAME) 
   {
     if (g_verbose) 
       fprintf(stderr, "DEBUG: Operator CS (Set Stroke Color Space) with name %s \n", 
 		       ctx->operands[0].value.name);
+
+    device_set_stroke_colorspace(ctx->device, ctx->resources, ctx->operands[0].value.name + 1); // +1 to skip leading '/'
+  }
+}
+
+//
+// 'parser_get_color_operands()' - Get the operands of sc, SC, scn and SCN.
+//
+// The color spaces that are handled have 1 to 4 components.  A pattern name
+// (scn, SCN) or an array is not a color that can be set here.
+//
+
+static bool					  // O - true if all operands are numbers
+parser_get_color_operands(const parser_context_t *ctx, // I - Parser context
+			  double values[4])	// O - Color components
+{
+  size_t i;
+
+  if (ctx->ignore_color || ctx->has_array || ctx->num_operands < 1 ||
+      ctx->num_operands > 4 || !parser_has_number_operands(ctx, ctx->num_operands))
+    return false;
+
+  for (i = 0; i < ctx->num_operands; i ++)
+    values[i] = ctx->operands[i].value.number;
+
+  return true;
+}
+
+static void
+handle_sc(parser_context_t *ctx)
+{
+  double values[4];
+
+  if (parser_get_color_operands(ctx, values))
+  {
+    if (g_verbose)
+      fprintf(stderr, "DEBUG: Operator sc/scn (Set Fill Color) with %zu components\n",
+		       ctx->num_operands);
+
+    device_set_fill_color(ctx->device, values, ctx->num_operands);
+  }
+}
+
+static void
+handle_SC(parser_context_t *ctx)
+{
+  double values[4];
+
+  if (parser_get_color_operands(ctx, values))
+  {
+    if (g_verbose)
+      fprintf(stderr, "DEBUG: Operator SC/SCN (Set Stroke Color) with %zu components\n",
+		       ctx->num_operands);
+
+    device_set_stroke_color(ctx->device, values, ctx->num_operands);
   }
 }
 
@@ -964,6 +1021,8 @@ static const pdf_operator_t operator_table[] =
   {"Q", 	handle_Q},
   {"RG", 	handle_RG},
   {"S", 	handle_S},
+  {"SC", 	handle_SC},
+  {"SCN", 	handle_SC},		// Same operands as SC here
   {"T*", 	handle_T_star},
   {"TD", 	handle_TD},
   {"TJ", 	handle_TJ},
@@ -1000,6 +1059,8 @@ static const pdf_operator_t operator_table[] =
   {"q", 	handle_q},
   {"re", 	handle_re},
   {"rg", 	handle_rg},
+  {"sc", 	handle_sc},
+  {"scn", 	handle_sc},		// Same operands as sc here
   {"v", 	handle_v},
   {"w", 	handle_w},
   {"y", 	handle_y},

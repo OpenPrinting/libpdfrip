@@ -1,0 +1,57 @@
+#
+# Source of the sample file testfiles/input/shapes/11_color_operators.pdf.
+# Generate the PDF file with testfiles/tools/mkpdf.py.
+#
+# Copyright 2026 Gati Varshney
+#
+# Licensed under Apache License v2.0.  See the file "LICENSE" for more
+# information.
+#
+# One page, 300 x 200 points, with filled boxes and stroked lines for the
+# operators cs, sc, scn (fill) and CS, SC, SCN (stroke).  The color spaces
+# are DeviceGray, DeviceRGB and DeviceCMYK, named directly and through the
+# /ColorSpace resources.  No fonts and no images.
+#
+
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+
+# /C0 is a name, /C1 an indirect object that holds a name
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /ColorSpace << /C0 /DeviceRGB /C1 5 0 R >> >> >>
+endobj
+
+4 0 obj
+<< >>
+stream
+# Row 1, device color spaces with sc: gray, red, cyan
+/DeviceGray cs 0.5 sc 20 150 80 35 re f
+/DeviceRGB cs 1 0 0 sc 110 150 80 35 re f
+/DeviceCMYK cs 1 0 0 0 sc 200 150 80 35 re f
+# Row 2, color spaces from the resources with scn: green, yellow.  The third
+# box has no color after cs and is black, the initial color
+/C0 cs 0 0.6 0 scn 20 105 80 35 re f
+/C1 cs 0 0 1 0 scn 110 105 80 35 re f
+/C0 cs 200 105 80 35 re f
+# Row 3, q and Q: blue, light gray inside q and Q, blue again after Q, and
+# three components are accepted again for the orange box
+/DeviceRGB cs 0 0 1 sc 20 60 50 35 re f
+q /DeviceGray cs 0.8 sc 80 60 50 35 re f Q
+140 60 50 35 re f
+1 0.5 0 sc 200 60 80 35 re f
+# Lines with CS, SC and SCN: red, magenta, gray
+8 w
+/DeviceRGB CS 1 0 0 SC 20 42 m 280 42 l S
+/C1 CS 0 1 0 0 SCN 20 28 m 280 28 l S
+/DeviceGray CS 0.5 SC 20 14 m 280 14 l S
+endstream
+endobj
+
+5 0 obj
+/DeviceCMYK
+endobj
