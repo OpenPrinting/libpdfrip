@@ -378,6 +378,82 @@ handle_w(parser_context_t *ctx)
   }
 }
 
+static void
+handle_J(parser_context_t *ctx)
+{
+  if (parser_has_number_operands(ctx, 1))
+  {
+    if (g_verbose)
+      fprintf(stderr, "DEBUG: Operator J (Set Line Cap) with arg %f\n",
+		       ctx->operands[0].value.number);
+    device_set_line_cap(ctx->device, ctx->operands[0].value.number);
+  }
+}
+
+static void
+handle_j(parser_context_t *ctx)
+{
+  if (parser_has_number_operands(ctx, 1))
+  {
+    if (g_verbose)
+      fprintf(stderr, "DEBUG: Operator j (Set Line Join) with arg %f\n",
+		       ctx->operands[0].value.number);
+    device_set_line_join(ctx->device, ctx->operands[0].value.number);
+  }
+}
+
+static void
+handle_M(parser_context_t *ctx)
+{
+  if (parser_has_number_operands(ctx, 1))
+  {
+    if (g_verbose)
+      fprintf(stderr, "DEBUG: Operator M (Set Miter Limit) with arg %f\n",
+		       ctx->operands[0].value.number);
+    device_set_miter_limit(ctx->device, ctx->operands[0].value.number);
+  }
+}
+
+static void
+handle_d(parser_context_t *ctx)
+{
+  double	*dashes = NULL;
+  size_t	num_dashes;
+  operand_t	*operands;
+
+  // The operands are a dash array and a phase.  Array delimiters are not
+  // operands, so the array is the numbers from array_start to array_end.
+  if (!ctx->has_array || ctx->array_end != ctx->num_operands - 1 ||
+       ctx->array_start > ctx->array_end)
+    return;
+
+  operands   = ctx->operands + ctx->array_start;
+  num_dashes = ctx->array_end - ctx->array_start;
+
+  for (size_t i = 0; i <= num_dashes; i ++)
+  {
+    if (operands[i].type != OP_TYPE_NUMBER)
+      return;
+  }
+
+  if (g_verbose)
+    fprintf(stderr, "DEBUG: Operator d (Set Line Dash) with %zu values, phase %f\n",
+		     num_dashes, operands[num_dashes].value.number);
+
+  if (num_dashes > 0)
+  {
+    if ((dashes = malloc(num_dashes * sizeof(double))) == NULL)
+      return;
+
+    for (size_t i = 0; i < num_dashes; i ++)
+      dashes[i] = operands[i].value.number;
+  }
+
+  device_set_line_dash(ctx->device, dashes, num_dashes,
+		       operands[num_dashes].value.number);
+  free(dashes);
+}
+
 static void 
 handle_rg(parser_context_t *ctx) 
 {
@@ -882,7 +958,9 @@ static const pdf_operator_t operator_table[] =
   {"Do", 	handle_Do},
   {"ET", 	handle_ET},
   {"G", 	handle_G},
+  {"J", 	handle_J},
   {"K", 	handle_K},
+  {"M", 	handle_M},
   {"Q", 	handle_Q},
   {"RG", 	handle_RG},
   {"S", 	handle_S},
@@ -906,6 +984,7 @@ static const pdf_operator_t operator_table[] =
   {"c", 	handle_c},
   {"cm", 	handle_cm},
   {"cs", 	handle_cs},
+  {"d", 	handle_d},
   {"d0", 	handle_d0},
   {"d1", 	handle_d1},
   {"f", 	handle_f},
@@ -913,6 +992,7 @@ static const pdf_operator_t operator_table[] =
   {"g", 	handle_g},
   {"gs", 	handle_gs},
   {"h", 	handle_h},
+  {"j", 	handle_j},
   {"k", 	handle_k},
   {"l", 	handle_l},
   {"m", 	handle_m},
@@ -1104,7 +1184,17 @@ parser_run_token(parser_context_t *ctx,
   }
   // Array delimiters are currently ignored. Their strings and numbers are
   // kept as consecutive operands for the existing TJ device interface.
-  else if (token[0] != '[' && token[0] != ']')
+  // Only the position of the last array is remembered, for the d operator.
+  else if (token[0] == '[')
+  {
+    ctx->array_start = ctx->num_operands;
+  }
+  else if (token[0] == ']')
+  {
+    ctx->has_array = true;
+    ctx->array_end = ctx->num_operands;
+  }
+  else
   {
     const pdf_operator_t *pdf_operator =
         bsearch(token, operator_table, operator_table_size,
@@ -1116,6 +1206,7 @@ parser_run_token(parser_context_t *ctx,
       fprintf(stderr, "DEBUG: Unhandled operator: %s\n", token);
 
     ctx->num_operands = 0;
+    ctx->has_array = false;
   }
 
   return true;

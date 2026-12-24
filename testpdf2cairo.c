@@ -89,6 +89,7 @@ static renderer_test_t manual_tests[] =
   { "TestStrokedRectangles", 	"shapes/TestStrokedRectangles.pdf", 	"", "T", ""},
   { "TestStrokedStars", 	"shapes/TestStrokedStars.pdf", 	"", "T", ""},
   { "TestTables", 		"shapes/TestTables.pdf",		"", "T", ""},
+  { "Line styles", 		"shapes/10_line_styles.pdf", 	"", "T", ""},
   { "simpleText", 		"text/simpleText.pdf", 	"", "T", ""},
   { "TextColumnWise", 		"text/TextColumnWise.pdf", 	"", "T", ""},
   { "TextColumnWithMultipleFont", "text/TextColumnWithMultipleFont.pdf", "", "T", ""},
