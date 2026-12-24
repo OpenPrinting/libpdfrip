@@ -159,6 +159,25 @@ colorspace_from_array(pdfio_dict_t       *resources,
   return false;
 }
 
+//
+// 'pdf_get_colorspace()' - Get the number of components of a color space used
+//                          by the cs/CS operators.
+//
+
+int					  // O - 1, 3, or 4, or 0 if not supported
+pdf_get_colorspace(pdfio_dict_t *resources,	// I - Resources of the content
+                   const char   *name,		// I - Color space name
+                   bool         *subtractive)	// O - `true` if 1 is full ink
+{
+  image_colorspace_t	cs = { 0 };
+  bool			have_cs = colorspace_from_name(resources, name, &cs, 0);
+
+  free(cs.lookup);
+  *subtractive = cs.subtractive;
+
+  return have_cs && cs.kind != IMAGE_INDEXED ? cs.ncomps : 0;
+}
+
 static void
 jpeg_error_exit(j_common_ptr cinfo)
 {

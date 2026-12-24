@@ -749,27 +749,72 @@ handle_cm(parser_context_t *ctx)
   }
 }
 
+//
+// 'set_colorspace()' - Set the fill or stroke color space (cs/CS) and reset
+//                      the color to its initial value, black.
+//
+
+static void
+set_colorspace(parser_context_t *ctx,
+               bool             stroke)
+{
+  graphics_state_t *gs = &ctx->device->gstack[ctx->device->gstack_ptr];
+  p2c_colorspace_t cs = CS_UNSUPPORTED;
+  bool subtractive;
+
+  switch (pdf_get_colorspace(ctx->resources, ctx->operands[0].value.name + 1, &subtractive))
+  {
+    case 1 :
+        cs = subtractive ? CS_SEPARATION : CS_DEVICE_GRAY;
+        break;
+    case 3 :
+        cs = CS_DEVICE_RGB;
+        break;
+    case 4 :
+        cs = CS_DEVICE_CMYK;
+        break;
+  }
+
+  // Keep the current color if the color space is not supported
+  if (cs != CS_UNSUPPORTED)
+  {
+    if (stroke)
+      device_set_stroke_gray(ctx->device, 0.0);
+    else
+      device_set_fill_gray(ctx->device, 0.0);
+  }
+
+  if (stroke)
+    gs->stroke_colorspace = cs;
+  else
+    gs->fill_colorspace = cs;
+}
+
 static void 
 handle_cs(parser_context_t *ctx) 
 {
-  if (ctx->num_operands == 1 && 
+  if (!ctx->ignore_color && ctx->num_operands == 1 &&
        ctx->operands[0].type == OP_TYPE_NAME) 
   {
     if (g_verbose) 
       fprintf(stderr, "DEBUG: Operator cs (Set fill Color Space) with name %s\n", 
 		       ctx->operands[0].value.name);
+
+    set_colorspace(ctx, false);
   }
 }
 
 static void 
 handle_CS(parser_context_t *ctx) 
 {
-  if (ctx->num_operands == 1 && 
+  if (!ctx->ignore_color && ctx->num_operands == 1 &&
        ctx->operands[0].type == OP_TYPE_NAME) 
   {
     if (g_verbose) 
       fprintf(stderr, "DEBUG: Operator CS (Set Stroke Color Space) with name %s \n", 
 		       ctx->operands[0].value.name);
+
+    set_colorspace(ctx, true);
   }
 }
 
@@ -804,6 +849,72 @@ handle_K(parser_context_t *ctx)
 		    			ctx->operands[1].value.number, 
 					ctx->operands[2].value.number, 
 					ctx->operands[3].value.number);
+  }
+}
+
+static void
+handle_sc(parser_context_t *ctx)
+{
+  graphics_state_t *gs = &ctx->device->gstack[ctx->device->gstack_ptr];
+
+  if (g_verbose)
+    fprintf(stderr, "DEBUG: Operator sc (Set Fill Color) with %zu operands\n", ctx->num_operands);
+
+  // The operands depend on the color space set by cs
+  switch (gs->fill_colorspace)
+  {
+    case CS_DEVICE_GRAY :
+        handle_g(ctx);
+        break;
+    case CS_DEVICE_RGB :
+        handle_rg(ctx);
+        break;
+    case CS_DEVICE_CMYK :
+        handle_k(ctx);
+        break;
+    case CS_SEPARATION :
+        // Show the tint as gray ink, like images do
+        if (!ctx->ignore_color && parser_has_number_operands(ctx, 1))
+        {
+          device_set_fill_gray(ctx->device, 1.0 - ctx->operands[0].value.number);
+          gs->fill_colorspace = CS_SEPARATION;
+        }
+        break;
+    default :
+        break;
+  }
+}
+
+static void
+handle_SC(parser_context_t *ctx)
+{
+  graphics_state_t *gs = &ctx->device->gstack[ctx->device->gstack_ptr];
+
+  if (g_verbose)
+    fprintf(stderr, "DEBUG: Operator SC (Set Stroke Color) with %zu operands\n", ctx->num_operands);
+
+  // The operands depend on the color space set by CS
+  switch (gs->stroke_colorspace)
+  {
+    case CS_DEVICE_GRAY :
+        handle_G(ctx);
+        break;
+    case CS_DEVICE_RGB :
+        handle_RG(ctx);
+        break;
+    case CS_DEVICE_CMYK :
+        handle_K(ctx);
+        break;
+    case CS_SEPARATION :
+        // Show the tint as gray ink, like images do
+        if (!ctx->ignore_color && parser_has_number_operands(ctx, 1))
+        {
+          device_set_stroke_gray(ctx->device, 1.0 - ctx->operands[0].value.number);
+          gs->stroke_colorspace = CS_SEPARATION;
+        }
+        break;
+    default :
+        break;
   }
 }
 
@@ -964,6 +1075,8 @@ static const pdf_operator_t operator_table[] =
   {"Q", 	handle_Q},
   {"RG", 	handle_RG},
   {"S", 	handle_S},
+  {"SC", 	handle_SC},
+  {"SCN", 	handle_SC},
   {"T*", 	handle_T_star},
   {"TD", 	handle_TD},
   {"TJ", 	handle_TJ},
@@ -1000,6 +1113,8 @@ static const pdf_operator_t operator_table[] =
   {"q", 	handle_q},
   {"re", 	handle_re},
   {"rg", 	handle_rg},
+  {"sc", 	handle_sc},
+  {"scn", 	handle_sc},
   {"v", 	handle_v},
   {"w", 	handle_w},
   {"y", 	handle_y},
