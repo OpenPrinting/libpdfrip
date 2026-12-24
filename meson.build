@@ -10,6 +10,7 @@ cairo_dep = dependency('cairo')
 freetype_dep = dependency('freetype2')
 fontconfig_dep = dependency('fontconfig')
 libjpeg_dep = dependency('libjpeg')
+zlib_dep = dependency('zlib')
 cups_dep = dependency('cups', version: '>=2.3')
 
 project_deps = [
@@ -18,6 +19,7 @@ project_deps = [
   freetype_dep,
   fontconfig_dep,
   libjpeg_dep,
+  zlib_dep,
   cups_dep,
 ]
 
