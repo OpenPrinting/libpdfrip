@@ -1,0 +1,53 @@
+#
+# Source of the sample file testfiles/input/shapes/09_extgstate_alpha.pdf.
+# Generate the PDF file with testfiles/tools/mkpdf.py.
+#
+# Copyright 2026 Gati Varshney
+#
+# Licensed under Apache License v2.0.  See the file "LICENSE" for more
+# information.
+#
+# Two pages, 300 x 200 points, with the same content: a blue rectangle, a
+# red rectangle over it with fill alpha 0.5 (/GS1) and a green line with
+# stroke alpha 0.5 and line width 20 (/GS2).  No fonts and no images.
+#
+
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>
+endobj
+
+# Page 1: /ExtGState and both graphics states are direct dictionaries
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 5 0 R /Resources << /ExtGState << /GS1 << /ca 0.5 >> /GS2 << /CA 0.5 /LW 20 >> >> >> >>
+endobj
+
+# Page 2: /ExtGState and both graphics states are indirect objects
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 5 0 R /Resources << /ExtGState 6 0 R >> >>
+endobj
+
+# Content of both pages
+5 0 obj
+<< >>
+stream
+0 0 1 rg 20 60 160 80 re f
+/GS1 gs 1 0 0 rg 100 20 100 160 re f
+/GS2 gs 0 0.6 0 RG 40 170 m 260 30 l S
+endstream
+endobj
+
+6 0 obj
+<< /GS1 7 0 R /GS2 8 0 R >>
+endobj
+
+7 0 obj
+<< /Type /ExtGState /ca 0.5 >>
+endobj
+
+8 0 obj
+<< /Type /ExtGState /CA 0.5 /LW 20 >>
+endobj
