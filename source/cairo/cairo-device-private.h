@@ -18,6 +18,7 @@ typedef struct cairo_device_s p2c_device_t;
 typedef struct pdfrip_page_s pdfrip_page_t;
 typedef struct operand_s operand_t;
 typedef struct p2c_font_s p2c_font_t;
+typedef struct shading_s shading_t;
 
 // Placement of a page on an output surface
 typedef struct p2c_placement_s
@@ -96,4 +97,7 @@ void device_get_current_point(p2c_device_t *dev, double *x, double *y);
 // --- Images ---
 void device_draw_image(p2c_device_t *dev, cairo_surface_t *image, cairo_surface_t *mask, bool interpolate);
 void device_fill_image_mask(p2c_device_t *dev, cairo_surface_t *mask, bool interpolate);
+
+// --- Shadings ---
+void device_draw_shading(p2c_device_t *dev, const shading_t *shading);
 #endif // CAIRO_DEVICE_PRIVATE_H

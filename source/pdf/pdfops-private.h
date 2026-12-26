@@ -56,6 +56,9 @@ unsigned char *pdf_read_stream(pdfio_obj_t *obj, bool decode, size_t *size);
 // Image XObjects
 void pdf_draw_image(p2c_device_t *dev, pdfio_obj_t *obj, pdfio_dict_t *resources);
 
+// Shadings
+void pdf_draw_shading(p2c_device_t *dev, pdfio_dict_t *resources, const char *name);
+
 // Text helper functions
 bool getPageFonts(p2c_device_t *dev);
 p2c_font_t *pdf_find_font(p2c_device_t *dev, pdfio_dict_t *resources, const char *name);
