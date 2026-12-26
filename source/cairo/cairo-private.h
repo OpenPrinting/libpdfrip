@@ -34,6 +34,14 @@ typedef enum
   CS_DEVICE_CMYK,
 } p2c_colorspace_t;
 
+// Clipping to apply after the current path is painted
+typedef enum
+{
+  CLIP_NONE,
+  CLIP_WINDING,				// W operator
+  CLIP_EVEN_ODD				// W* operator
+} p2c_clip_t;
+
 // Our internal graphics state structure
 typedef struct graphics_state_s
 {
@@ -126,6 +134,9 @@ struct cairo_device_s
   pdfio_dict_t 		  *font_dict;
   p2c_font_t        **fonts;    // Array of extracted font structures
   size_t            num_fonts;
+
+  // Clipping requested by W or W*, applied when the current path ends
+  p2c_clip_t		    pending_clip;
 
   // Glyph outlines collected by clipping text render modes (4-7) until ET
   cairo_path_t		  **text_clip_paths;

@@ -139,7 +139,8 @@ device_stroke(p2c_device_t *dev)		// I - Active Rendering Context
   _apply_stroke_color(dev);
   
   // Perform the actual drawing operation.
-  cairo_stroke(dev->cr);
+  cairo_stroke_preserve(dev->cr);
+  device_end_path(dev);
 }
 
 //
@@ -156,7 +157,8 @@ device_fill(p2c_device_t *dev)			// I - Active Rendering Context
   _apply_fill_color(dev);
 
   // Fill the interior of the path.
-  cairo_fill(dev->cr);
+  cairo_fill_preserve(dev->cr);
+  device_end_path(dev);
 }
 
 //
@@ -193,10 +195,11 @@ device_fill_even_odd(p2c_device_t *dev)		// I - Active Rendering Context
   
   // Temporarily change the fill rule.
   cairo_set_fill_rule(dev->cr, CAIRO_FILL_RULE_EVEN_ODD);
-  cairo_fill(dev->cr);
+  cairo_fill_preserve(dev->cr);
 
   // Reset to the default non-zero winding rule.
   cairo_set_fill_rule(dev->cr, CAIRO_FILL_RULE_WINDING); // Reset to default
+  device_end_path(dev);
 }
 
 //
@@ -227,8 +230,8 @@ device_fill_preserve_even_odd(p2c_device_t *dev)	// I - Active Rendering Context
 // --- Clipping Paths ---
 
 //
-// 'device_clip()' - Uses the current path to restrict all future 
-// 		     drawing operations (W operator).
+// 'device_clip()' - Clip to the current path with the Non-Zero rule once the
+// 		     path ends (W operator).
 //
 
 void 						  // O - Void
@@ -237,19 +240,14 @@ device_clip(p2c_device_t *dev)			// I - Active Rendering Context
   if (g_verbose) 
     fprintf(stderr, "DEBUG: Set Clip Path\n");
 
-  // Ensure the Non-Zero rule is used for the clip.
-  cairo_set_fill_rule(dev->cr, CAIRO_FILL_RULE_WINDING);
-
-  // Intersect the current clipping area with the current path.
-  cairo_clip(dev->cr);
-
-  // Clear the current path to prevent it from being drawn as a shape.
-  cairo_new_path(dev->cr);
+  // The path is still needed by the painting operator that follows W, see
+  // device_end_path().
+  dev->pending_clip = CLIP_WINDING;
 }
 
 //
-// 'device_clip_even_odd()' - Defines a clipping area using the Even-Odd 
-// 			      rule (W* operator).
+// 'device_clip_even_odd()' - Clip to the current path with the Even-Odd rule
+// 			      once the path ends (W* operator).
 //
 
 void 						  // O - Void
@@ -258,13 +256,32 @@ device_clip_even_odd(p2c_device_t *dev)		// I - Active Rendering Context
   if (g_verbose) 
     fprintf(stderr, "DEBUG: Set Clip Path (Even/Odd Rule)\n");
 
-  // Set the Even-Odd rule for the clip.
-  cairo_set_fill_rule(dev->cr, CAIRO_FILL_RULE_EVEN_ODD);
+  dev->pending_clip = CLIP_EVEN_ODD;
+}
 
-  // Apply the clip.
-  cairo_clip(dev->cr);
+//
+// 'device_end_path()' - End the current path, applying a clip requested by W
+// 			 or W* (n operator, also used by the painting
+// 			 operators).
+//
 
-  // Clear the path.
+void 						  // O - Void
+device_end_path(p2c_device_t *dev)		// I - Active Rendering Context
+{
+  if (dev->pending_clip != CLIP_NONE)
+  {
+    if (dev->pending_clip == CLIP_EVEN_ODD)
+      cairo_set_fill_rule(dev->cr, CAIRO_FILL_RULE_EVEN_ODD);
+
+    // Intersect the current clipping area with the current path.
+    cairo_clip(dev->cr);
+
+    // Reset the fill rule to default.
+    cairo_set_fill_rule(dev->cr, CAIRO_FILL_RULE_WINDING);
+    dev->pending_clip = CLIP_NONE;
+  }
+
+  // Clear the current path to prevent it from being drawn with the next one.
   cairo_new_path(dev->cr);
 }
 
