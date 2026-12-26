@@ -150,6 +150,7 @@ struct cairo_device_s
 
   pdfio_dict_t 		*xobject_dict;
   pdfio_obj_t 		*page_obj;
+  pdfio_file_t		*pdf;		// PDF file, owns the inline image dictionaries
 };
 
 p2c_device_t* device_create(pdfrip_page_t *page, int dpi);

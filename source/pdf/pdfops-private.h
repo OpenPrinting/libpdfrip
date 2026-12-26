@@ -55,6 +55,7 @@ unsigned char *pdf_read_stream(pdfio_obj_t *obj, bool decode, size_t *size);
 
 // Image XObjects
 void pdf_draw_image(p2c_device_t *dev, pdfio_obj_t *obj, pdfio_dict_t *resources);
+void pdf_draw_inline_image(p2c_device_t *dev, pdfio_dict_t *dict, const unsigned char *data, size_t size, pdfio_dict_t *resources);
 
 // Text helper functions
 bool getPageFonts(p2c_device_t *dev);

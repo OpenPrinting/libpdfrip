@@ -1032,14 +1032,17 @@ compare_operators(const void *a,
 }
 
 //
-// 'content_add_token()' - Append one token to in-memory content.
+// 'content_add_data()' - Append one token, or the data of an inline image, to
+//                        in-memory content.
 //
 
 static bool
-content_add_token(pdf_content_t *content,
-                  const char    *token)
+content_add_data(pdf_content_t *content,
+                 const char    *token,
+                 size_t        len)
 {
-  size_t len = strlen(token) + 1;
+  // Every token is followed by a NUL
+  len ++;
 
   if (content->num_tokens == content->alloc_tokens)
   {
@@ -1069,10 +1072,80 @@ content_add_token(pdf_content_t *content,
   }
 
   content->starts[content->num_tokens ++] = content->used;
-  memcpy(content->data + content->used, token, len);
+  memcpy(content->data + content->used, token, len - 1);
+  content->data[content->used + len - 1] = '\0';
   content->used += len;
 
   return true;
+}
+
+//
+// 'content_read_inline_data()' - Read the data of an inline image, from after
+//                                the ID operator to after the EI operator.
+//
+// The length of the data is not stored, so look for an EI that is followed by
+// white space and more text, as EI can also be part of the data.
+//
+
+static bool
+content_read_inline_data(pdf_content_t  *content,
+                         pdfio_stream_t *st)
+{
+  char *data = NULL, *temp;
+  size_t used = 0, alloc = 0;
+  char next[10];
+  ssize_t count;
+  bool ret;
+
+  // PDFio has already read the white space character after ID
+  for (;;)
+  {
+    if (used == alloc)
+    {
+      alloc = alloc ? alloc * 2 : 4096;
+      if ((temp = realloc(data, alloc)) == NULL)
+      {
+        free(data);
+        return false;
+      }
+      data = temp;
+    }
+
+    if (pdfioStreamRead(st, data + used, 1) != 1)
+      break;
+
+    used ++;
+
+    if (used >= 2 && data[used - 2] == 'E' && data[used - 1] == 'I')
+    {
+      ssize_t i;
+
+      count = pdfioStreamPeek(st, next, sizeof(next));
+
+      for (i = 0; i < count; i ++)
+      {
+        unsigned char ch = (unsigned char)next[i];
+
+        // A single NUL is white space too, several are more likely image data
+        if (i > 0 && !ch && (i + 1 == count || next[i + 1]))
+          continue;
+
+        if (!isspace(ch) && (i == 0 || ch < ' ' || ch > '~'))
+          break;
+      }
+
+      if (count <= 0 || i == count)
+      {
+        used -= 2;
+        break;
+      }
+    }
+  }
+
+  ret = content_add_data(content, data, used);
+  free(data);
+
+  return ret;
 }
 
 //
@@ -1085,13 +1158,18 @@ content_read_stream(pdf_content_t  *content,
                     char           *token)
 {
   bool ret = true;
+  bool in_image = false;
 
-  while (pdfioStreamGetToken(st, token, PDF_TOKEN_SIZE))
+  while (ret && pdfioStreamGetToken(st, token, PDF_TOKEN_SIZE))
   {
-    if (!content_add_token(content, token))
+    ret = content_add_data(content, token, strlen(token));
+
+    if (!strcmp(token, "BI"))
+      in_image = true;
+    else if (in_image && !strcmp(token, "ID"))
     {
-      ret = false;
-      break;
+      in_image = false;
+      ret = ret && content_read_inline_data(content, st);
     }
   }
 
@@ -1226,6 +1304,175 @@ parser_run_token(parser_context_t *ctx,
   return true;
 }
 
+// Abbreviated keys of inline images (PDF 32000-1 8.9.7)
+static const char * const inline_keys[][2] =
+{
+  {"BPC", 	"BitsPerComponent"},
+  {"CS", 	"ColorSpace"},
+  {"D", 	"Decode"},
+  {"DP", 	"DecodeParms"},
+  {"F", 	"Filter"},
+  {"H", 	"Height"},
+  {"I", 	"Interpolate"},
+  {"IM", 	"ImageMask"},
+  {"W", 	"Width"},
+};
+
+//
+// 'inline_get_value()' - Add one value of an inline image to a dictionary
+//                        or an array.
+//
+// Returns the index of the token after the value.
+//
+
+static size_t
+inline_get_value(pdfio_file_t        *pdf,
+                 const pdf_content_t *content,
+                 size_t              i,
+                 size_t              end,
+                 pdfio_dict_t        *dict,
+                 const char          *key,
+                 pdfio_array_t       *array,
+                 int                 depth)
+{
+  const char *token = content->data + content->starts[i ++];
+  double number;
+
+  if (parser_parse_number(token, &number))
+  {
+    if (dict)
+      pdfioDictSetNumber(dict, key, number);
+    else
+      pdfioArrayAppendNumber(array, number);
+  }
+  else if (token[0] == '/')
+  {
+    char *name = pdfioStringCreate(pdf, token + 1);
+
+    if (dict)
+      pdfioDictSetName(dict, key, name);
+    else
+      pdfioArrayAppendName(array, name);
+  }
+  else if (!strcmp(token, "true") || !strcmp(token, "false"))
+  {
+    if (dict)
+      pdfioDictSetBoolean(dict, key, token[0] == 't');
+    else
+      pdfioArrayAppendBoolean(array, token[0] == 't');
+  }
+  else if (!strcmp(token, "["))
+  {
+    pdfio_array_t *value = pdfioArrayCreate(pdf);
+
+    while (i < end && strcmp(content->data + content->starts[i], "]"))
+    {
+      if (depth > 4 || !value)
+        i ++;
+      else
+        i = inline_get_value(pdf, content, i, end, NULL, NULL, value, depth + 1);
+    }
+
+    i ++;
+
+    if (value && dict)
+      pdfioDictSetArray(dict, key, value);
+    else if (value)
+      pdfioArrayAppendArray(array, value);
+  }
+  else if (!strcmp(token, "<<"))
+  {
+    pdfio_dict_t *value = pdfioDictCreate(pdf);
+
+    while (i < end && strcmp(content->data + content->starts[i], ">>"))
+    {
+      const char *name = content->data + content->starts[i ++];
+
+      if (depth <= 4 && value && name[0] == '/' && i < end)
+        i = inline_get_value(pdf, content, i, end, value,
+                             pdfioStringCreate(pdf, name + 1), NULL, depth + 1);
+    }
+
+    i ++;
+
+    if (value && dict)
+      pdfioDictSetDict(dict, key, value);
+    else if (value)
+      pdfioArrayAppendDict(array, value);
+  }
+  else if (token[0] == '(' || token[0] == '<')
+  {
+    unsigned char value[1024];		// Enough for a CMYK palette
+    size_t length = parser_decode_string(token, value, sizeof(value));
+
+    if (dict)
+      pdfioDictSetBinary(dict, key, value, length);
+    else
+      pdfioArrayAppendBinary(array, value, length);
+  }
+
+  return i;
+}
+
+//
+// 'content_run_inline_image()' - Draw the inline image that starts at a BI
+//                                token.
+//
+// Returns the index of the last token of the image.
+//
+
+static size_t
+content_run_inline_image(p2c_device_t        *dev,
+                         const pdf_content_t *content,
+                         size_t              start,
+                         pdfio_dict_t        *resources)
+{
+  pdfio_dict_t *dict;
+  size_t end = start + 1, i = start + 1;
+  size_t size;
+
+  while (end < content->num_tokens && strcmp(content->data + content->starts[end], "ID"))
+    end ++;
+
+  // The data is the token after ID
+  if (end + 1 >= content->num_tokens)
+    return start;
+
+  size = (end + 2 < content->num_tokens ? content->starts[end + 2] : content->used) -
+         content->starts[end + 1] - 1;
+
+  if ((dict = pdfioDictCreate(dev->pdf)) == NULL)
+    return end + 1;
+
+  while (i + 1 < end)
+  {
+    const char *key = content->data + content->starts[i ++];
+
+    if (key[0] != '/')
+      continue;
+
+    key ++;
+
+    for (size_t j = 0; j < sizeof(inline_keys) / sizeof(inline_keys[0]); j ++)
+    {
+      if (!strcmp(key, inline_keys[j][0]))
+      {
+        key = inline_keys[j][1];
+        break;
+      }
+    }
+
+    i = inline_get_value(dev->pdf, content, i, end, dict,
+                         pdfioStringCreate(dev->pdf, key), NULL, 0);
+  }
+
+  pdf_draw_inline_image(dev, dict,
+                        (const unsigned char *)content->data + content->starts[end + 1],
+                        size, resources);
+
+  return end + 1;
+}
+
 //
 // 'pdf_content_run()' - Run in-memory content with the given resources.
 //
@@ -1248,6 +1495,14 @@ pdf_content_run(p2c_device_t        *dev,
 
   for (size_t i = 0; i < content->num_tokens; i ++)
   {
+    if (!strcmp(content->data + content->starts[i], "BI"))
+    {
+      i = content_run_inline_image(dev, content, i, resources);
+      ctx.num_operands = 0;
+      ctx.has_array = false;
+      continue;
+    }
+
     if (!parser_run_token(&ctx, content->data + content->starts[i]))
     {
       fprintf(stderr, "ERROR: Unable to grow the PDF operand stack.\n");
@@ -1314,6 +1569,7 @@ pdfrip_render_page(p2c_device_t  *dev,	// I - Device to draw with
 
   // this sets the current page being worked upon into the context(dev will act as context)
   dev->page_obj = page->object;
+  dev->pdf = page->parent_doc->pdf;
 
   // Load the font glyphs to dev
   if ((dev->font_dict = pdf_dict_get_dict(page->resources_dict, "Font")) == NULL)

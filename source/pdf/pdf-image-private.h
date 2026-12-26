@@ -15,9 +15,13 @@
 #include <stdio.h>
 #include <setjmp.h>
 #include <jpeglib.h>
+#include <pdfio.h>
 
 // cairo image surfaces are limited to 32767 pixels per side
 #define MAX_IMAGE_SIZE 32767
+
+// Limit for the decoded data of an inline image
+#define MAX_INLINE_SIZE ((size_t)256 * 1024 * 1024)
 
 // Color models that image samples can be converted from
 typedef enum image_kind_e
@@ -38,6 +42,16 @@ typedef struct image_colorspace_s
   int            hival;        // Indexed: highest palette index
   unsigned char  *lookup;      // Indexed: (hival + 1) * base_ncomps bytes
 } image_colorspace_t;
+
+// Where the data of an image comes from
+typedef struct image_source_s
+{
+  pdfio_dict_t   *dict;  // Image dictionary
+  pdfio_obj_t    *obj;   // Image XObject, NULL for an inline image
+  unsigned char  *data;  // Inline image: decoded samples, or JPEG data
+  size_t         size;   // Inline image: number of bytes
+  bool           jpeg;   // Inline image: the data is JPEG data
+} image_source_t;
 
 // Decoded samples, each row padded to a whole byte
 typedef struct image_data_s

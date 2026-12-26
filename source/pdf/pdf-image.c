@@ -12,6 +12,7 @@
 #include "pdf-image-private.h"
 #include <stdint.h>
 #include <string.h>
+#include <zlib.h>
 
 static bool
 set_kind(image_colorspace_t *cs, image_kind_t kind)
@@ -250,24 +251,55 @@ decode_jpeg(unsigned char *jpeg,
 }
 
 //
-// 'load_samples()' - Read and decompress the samples of an image XObject.
+// 'read_data()' - Read the data of an image, the caller frees it.
+//
+
+static unsigned char *
+read_data(const image_source_t *src,
+          bool                 decode,
+          size_t               *size)
+{
+  unsigned char *data;
+
+  if (src->obj)
+    return pdf_read_stream(src->obj, decode, size);
+
+  if ((data = malloc(src->size + 1)) != NULL)
+  {
+    memcpy(data, src->data, src->size);
+    *size = src->size;
+  }
+
+  return data;
+}
+
+//
+// 'load_samples()' - Read and decompress the samples of an image.
 //
 // ncomps comes from the color space (JPEG data has its own); default_bpc is
 // used when /BitsPerComponent is missing (1 for image masks).
 //
 
 static bool
-load_samples(pdfio_obj_t  *obj,
-             pdfio_dict_t *dict,
-             int          ncomps,
-             int          default_bpc,
-             image_data_t *img)
+load_samples(const image_source_t *src,
+             int                  ncomps,
+             int                  default_bpc,
+             image_data_t         *img)
 {
+  pdfio_obj_t	*obj = src->obj;
+  pdfio_dict_t	*dict = src->dict;
   const char	*filter = pdfioDictGetName(dict, "Filter");
   pdfio_array_t	*filters = pdf_dict_get_array(dict, "Filter");
   size_t	size, needed;
 
   memset(img, 0, sizeof(*img));
+
+  // The other filters of inline images are already decoded
+  if (!obj)
+  {
+    filter  = src->jpeg ? "DCTDecode" : NULL;
+    filters = NULL;
+  }
 
   if (!filter && pdfioArrayGetSize(filters) == 1)
     filter = pdfioArrayGetName(filters, 0);
@@ -276,7 +308,7 @@ load_samples(pdfio_obj_t  *obj,
   {
     pdfio_dict_t	*parms = pdf_dict_get_dict(dict, "DecodeParms");
     int		color_transform = -1;
-    unsigned char	*jpeg = pdf_read_stream(obj, false, &size);
+    unsigned char	*jpeg = read_data(src, false, &size);
     bool		ret;
 
     if (pdfioDictGetType(parms, "ColorTransform") == PDFIO_VALTYPE_NUMBER)
@@ -316,7 +348,7 @@ load_samples(pdfio_obj_t  *obj,
   needed      = img->stride * (size_t)img->height;
 
   // PDFio decodes FlateDecode, including PNG/TIFF predictors
-  if ((img->data = pdf_read_stream(obj, true, &size)) == NULL)
+  if ((img->data = read_data(src, true, &size)) == NULL)
     return false;
 
   // Be lenient with short data: missing rows stay zero
@@ -559,31 +591,31 @@ alpha_surface(const image_data_t *img,
 //
 
 static cairo_surface_t *
-load_mask(pdfio_obj_t *obj,
-          bool        stencil)
+load_mask(const image_source_t *src,
+          bool                 stencil)
 {
-  pdfio_dict_t		*dict = pdfioObjGetDict(obj);
   image_data_t		img;
   cairo_surface_t	*surface = NULL;
 
-  if (load_samples(obj, dict, 1, stencil ? 1 : 8, &img))
-    surface = alpha_surface(&img, pdf_dict_get_array(dict, "Decode"), stencil);
+  if (load_samples(src, 1, stencil ? 1 : 8, &img))
+    surface = alpha_surface(&img, pdf_dict_get_array(src->dict, "Decode"), stencil);
 
   free(img.data);
   return surface;
 }
 
 //
-// 'pdf_draw_image()' - Draw an image XObject (Do) into the unit square of the
-//                      current user space (PDF 32000-1 8.9).
+// 'draw_image()' - Draw an image into the unit square of the current user
+//                  space (PDF 32000-1 8.9).
 //
 
-void
-pdf_draw_image(p2c_device_t *dev,
-               pdfio_obj_t  *obj,
-               pdfio_dict_t *resources)
+static void
+draw_image(p2c_device_t         *dev,
+           const image_source_t *src,
+           pdfio_dict_t         *resources)
 {
-  pdfio_dict_t		*dict = pdfioObjGetDict(obj);
+  pdfio_dict_t		*dict = src->dict;
+  image_source_t	mask_src = { 0 };
   bool			interpolate = pdfioDictGetBoolean(dict, "Interpolate");
   image_colorspace_t	cs = { 0 };
   image_data_t		img = { 0 };
@@ -595,7 +627,7 @@ pdf_draw_image(p2c_device_t *dev,
   if (pdfioDictGetBoolean(dict, "ImageMask"))
   {
     // Stencil mask: paint the fill color through it (PDF 8.9.6.2)
-    if ((mask = load_mask(obj, true)) != NULL)
+    if ((mask = load_mask(src, true)) != NULL)
       device_fill_image_mask(dev, mask, interpolate);
 
     cairo_surface_destroy(mask);
@@ -606,7 +638,7 @@ pdf_draw_image(p2c_device_t *dev,
             colorspace_from_name(resources, pdfioDictGetName(dict, "ColorSpace"), &cs, 0) :
             colorspace_from_array(resources, pdf_dict_get_array(dict, "ColorSpace"), &cs, 0);
 
-  if (!load_samples(obj, dict, have_cs ? cs.ncomps : 0, 8, &img))
+  if (!load_samples(src, have_cs ? cs.ncomps : 0, 8, &img))
     goto done;
 
   // Trust the components of the JPEG data when they disagree
@@ -625,11 +657,19 @@ pdf_draw_image(p2c_device_t *dev,
 
   // Transparency: a soft mask, a stencil mask stream or a color key array
   if ((mask_obj = pdfioDictGetObj(dict, "SMask")) != NULL)
-    mask = load_mask(mask_obj, false);
+  {
+    mask_src.obj  = mask_obj;
+    mask_src.dict = pdfioObjGetDict(mask_obj);
+    mask = load_mask(&mask_src, false);
+  }
   else if ((color_key = pdfioDictGetArray(dict, "Mask")) == NULL &&
            (mask_obj = pdfioDictGetObj(dict, "Mask")) != NULL &&
            (color_key = pdfioObjGetArray(mask_obj)) == NULL)
-    mask = load_mask(mask_obj, true);
+  {
+    mask_src.obj  = mask_obj;
+    mask_src.dict = pdfioObjGetDict(mask_obj);
+    mask = load_mask(&mask_src, true);
+  }
 
   if ((surface = color_surface(&img, &cs, pdf_dict_get_array(dict, "Decode"), color_key)) != NULL)
     device_draw_image(dev, surface, mask, interpolate);
@@ -640,4 +680,266 @@ pdf_draw_image(p2c_device_t *dev,
   cairo_surface_destroy(mask);
   free(img.data);
   free(cs.lookup);
+}
+
+//
+// 'pdf_draw_image()' - Draw an image XObject (Do).
+//
+
+void
+pdf_draw_image(p2c_device_t *dev,
+               pdfio_obj_t  *obj,
+               pdfio_dict_t *resources)
+{
+  image_source_t src = { 0 };
+
+  src.obj  = obj;
+  src.dict = pdfioObjGetDict(obj);
+
+  draw_image(dev, &src, resources);
+}
+
+//
+// 'add_byte()' - Append a byte to a growing buffer.
+//
+
+static bool
+add_byte(unsigned char **data,
+         size_t        *size,
+         size_t        *alloc,
+         unsigned char byte)
+{
+  if (*size == *alloc)
+  {
+    size_t new_alloc = *alloc ? *alloc * 2 : 1024;
+    unsigned char *temp = new_alloc > MAX_INLINE_SIZE ? NULL : realloc(*data, new_alloc);
+
+    if (!temp)
+      return false;
+
+    *data  = temp;
+    *alloc = new_alloc;
+  }
+
+  (*data)[(*size) ++] = byte;
+  return true;
+}
+
+//
+// 'decode_flate()' - Decompress FlateDecode data.
+//
+
+static bool
+decode_flate(const unsigned char *in,
+             size_t              insize,
+             unsigned char       **out,
+             size_t              *outsize,
+             size_t              *alloc)
+{
+  unsigned char	buffer[4096];
+  z_stream	zs = { 0 };
+  int		status;
+  bool		ret = true;
+
+  if (inflateInit(&zs) != Z_OK)
+    return false;
+
+  zs.next_in  = (Bytef *)in;
+  zs.avail_in = (uInt)insize;
+
+  do
+  {
+    zs.next_out  = buffer;
+    zs.avail_out = sizeof(buffer);
+    status       = inflate(&zs, Z_NO_FLUSH);
+
+    for (size_t i = 0; ret && i < sizeof(buffer) - zs.avail_out; i ++)
+      ret = add_byte(out, outsize, alloc, buffer[i]);
+  }
+  while (ret && status == Z_OK);
+
+  inflateEnd(&zs);
+
+  // Be lenient with damaged data: keep what could be decompressed
+  return ret;
+}
+
+//
+// 'decode_filter()' - Decode inline image data with one filter.
+//
+
+static bool
+decode_filter(const char          *filter,
+              const unsigned char *in,
+              size_t              insize,
+              unsigned char       **out,
+              size_t              *outsize)
+{
+  const unsigned char	*end = in + insize;
+  size_t		alloc = 0;
+  bool			ret = true;
+
+  *out     = NULL;
+  *outsize = 0;
+
+  if (!strcmp(filter, "FlateDecode") || !strcmp(filter, "Fl"))
+  {
+    ret = decode_flate(in, insize, out, outsize, &alloc);
+  }
+  else if (!strcmp(filter, "ASCIIHexDecode") || !strcmp(filter, "AHx"))
+  {
+    int hi = -1;
+
+    for (; ret && in < end && *in != '>'; in ++)
+    {
+      int v = *in >= '0' && *in <= '9' ? *in - '0' :
+              *in >= 'a' && *in <= 'f' ? *in - 'a' + 10 :
+              *in >= 'A' && *in <= 'F' ? *in - 'A' + 10 : -1;
+
+      if (v < 0)
+        continue;
+
+      if (hi < 0)
+        hi = v;
+      else
+      {
+        ret = add_byte(out, outsize, &alloc, (unsigned char)(hi << 4 | v));
+        hi  = -1;
+      }
+    }
+
+    // A missing last digit is 0
+    if (ret && hi >= 0)
+      ret = add_byte(out, outsize, &alloc, (unsigned char)(hi << 4));
+  }
+  else if (!strcmp(filter, "ASCII85Decode") || !strcmp(filter, "A85"))
+  {
+    uint32_t	word = 0;
+    int		count = 0;
+
+    for (; ret && in < end && *in != '~'; in ++)
+    {
+      if (*in == 'z' && count == 0)
+      {
+        for (int i = 0; ret && i < 4; i ++)
+          ret = add_byte(out, outsize, &alloc, 0);
+      }
+      else if (*in >= '!' && *in <= 'u')
+      {
+        word = word * 85 + (uint32_t)(*in - '!');
+
+        if (++ count == 5)
+        {
+          for (int i = 0; ret && i < 4; i ++)
+            ret = add_byte(out, outsize, &alloc, (unsigned char)(word >> (24 - 8 * i)));
+
+          word  = 0;
+          count = 0;
+        }
+      }
+    }
+
+    // n characters at the end are n - 1 bytes
+    if (count > 1)
+    {
+      for (int i = count; i < 5; i ++)
+        word = word * 85 + 84;
+
+      for (int i = 0; ret && i < count - 1; i ++)
+        ret = add_byte(out, outsize, &alloc, (unsigned char)(word >> (24 - 8 * i)));
+    }
+  }
+  else if (!strcmp(filter, "RunLengthDecode") || !strcmp(filter, "RL"))
+  {
+    while (ret && in < end && *in != 128)
+    {
+      int length = *in ++;
+
+      if (length < 128)
+      {
+        for (int i = 0; ret && i <= length && in < end; i ++)
+          ret = add_byte(out, outsize, &alloc, *in ++);
+      }
+      else if (in < end)
+      {
+        for (int i = 0; ret && i < 257 - length; i ++)
+          ret = add_byte(out, outsize, &alloc, *in);
+
+        in ++;
+      }
+    }
+  }
+  else
+  {
+    fprintf(stderr, "WARNING: Inline images compressed with /%s are not supported yet.\n", filter);
+    return false;
+  }
+
+  return ret && *out;
+}
+
+//
+// 'pdf_draw_inline_image()' - Draw an inline image (BI, ID, EI).
+//
+// The keys in the dictionary are the full names, not the abbreviations.
+//
+
+void
+pdf_draw_inline_image(p2c_device_t        *dev,
+                      pdfio_dict_t        *dict,
+                      const unsigned char *data,
+                      size_t              size,
+                      pdfio_dict_t        *resources)
+{
+  image_source_t	src = { 0 };
+  pdfio_array_t		*filters = pdfioDictGetArray(dict, "Filter");
+  const char		*filter = pdfioDictGetName(dict, "Filter");
+  size_t		num_filters = filter ? 1 : pdfioArrayGetSize(filters);
+  pdfio_dict_t		*parms;
+
+  src.dict = dict;
+  src.size = size;
+
+  if ((src.data = malloc(size + 1)) == NULL)
+    return;
+
+  memcpy(src.data, data, size);
+
+  for (size_t i = 0; i < num_filters; i ++)
+  {
+    const char		*name = filter ? filter : pdfioArrayGetName(filters, i);
+    unsigned char	*decoded;
+    size_t		decoded_size;
+
+    // JPEG data is decoded with the samples, so it has to be the last filter
+    if (name && i == num_filters - 1 && (!strcmp(name, "DCTDecode") || !strcmp(name, "DCT")))
+    {
+      src.jpeg = true;
+      break;
+    }
+
+    parms = filter ? pdfioDictGetDict(dict, "DecodeParms") :
+                     pdfioArrayGetDict(pdfioDictGetArray(dict, "DecodeParms"), i);
+
+    if (pdfioDictGetNumber(parms, "Predictor") > 1.0)
+    {
+      fprintf(stderr, "WARNING: Inline images with a predictor are not supported yet.\n");
+      free(src.data);
+      return;
+    }
+
+    if (!name || !decode_filter(name, src.data, src.size, &decoded, &decoded_size))
+    {
+      free(name ? decoded : NULL);
+      free(src.data);
+      return;
+    }
+
+    free(src.data);
+    src.data = decoded;
+    src.size = decoded_size;
+  }
+
+  draw_image(dev, &src, resources);
+  free(src.data);
 }
