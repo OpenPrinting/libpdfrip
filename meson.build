@@ -11,6 +11,7 @@ freetype_dep = dependency('freetype2')
 fontconfig_dep = dependency('fontconfig')
 libjpeg_dep = dependency('libjpeg')
 cups_dep = dependency('cups', version: '>=2.3')
+m_dep = meson.get_compiler('c').find_library('m', required: false)
 
 project_deps = [
   pdfio_dep,
@@ -19,6 +20,7 @@ project_deps = [
   fontconfig_dep,
   libjpeg_dep,
   cups_dep,
+  m_dep,
 ]
 
 project_includes = include_directories(
