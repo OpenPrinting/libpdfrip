@@ -208,6 +208,9 @@ device_create_for_surface(
   cairo_matrix_init_identity(&dev->gstack[0].text_line_matrix);
   dev->gstack_ptr = 0;
 
+  // PDF lines are 1 unit wide by default, cairo lines are 2
+  device_set_line_width(dev, 1.0);
+
   return (dev);
 }
 
