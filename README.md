@@ -181,6 +181,34 @@ testfiles/renderer-output/
 The raster tests write to `testfiles/renderer-output/raster/` and compare
 the raster pages read back with libcups to the PNG output.
 
+### Output quality
+
+`testfiles/tools/checkpages.py` draws the pages of all PDF files in
+`testfiles/input/` (the first 5 pages of each file) with `pdf2cairo` and with
+Poppler, and compares the pictures. It needs Python 3 with numpy and Pillow,
+and the Poppler tools:
+
+```
+sudo apt-get install poppler-utils python3-numpy python3-pil fonts-urw-base35
+python3 testfiles/tools/checkpages.py --report build/quality-report build/pdf2cairo
+```
+
+Every page gets a score, 0 is the same picture. A page with a score over the
+limit fails. `build/quality-report/index.html` shows the pictures side by
+side, the worst pages first. The CI runs this check for every pull request.
+
+To add a page, put a PDF file with a new name in a directory of
+`testfiles/input/`. Use only files that may be distributed and that have no
+personal data in them. The pages in `testfiles/input/everyday/` were made for
+this check with common programs. Their text is invented, and they embed only
+free fonts (Liberation, Computer Modern, Inter, OpenSymbol).
+
+Pages that are not drawn correctly yet are listed with a reason in
+`testfiles/known-failures.txt`. They do not fail the check. When a change fixes
+a listed page the check fails until the line is removed from the list. An
+error, a crash, a timeout or a wrong page size always fails, also for a listed
+page.
+
 ### Sample files with sources
 
 Sample files in `testfiles/input/` can be generated from plain text
