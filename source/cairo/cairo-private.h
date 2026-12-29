@@ -32,6 +32,7 @@ typedef enum
   CS_DEVICE_GRAY,
   CS_DEVICE_RGB,
   CS_DEVICE_CMYK,
+  CS_SEPARATION,			// One tint, 1.0 is full ink
   CS_OTHER,				// Not handled, its colors are skipped
 } p2c_colorspace_t;
 

@@ -7,10 +7,10 @@
 # Licensed under Apache License v2.0.  See the file "LICENSE" for more
 # information.
 #
-# One page, 300 x 200 points, with filled boxes and stroked lines for the
+# One page, 300 x 280 points, with filled boxes and stroked lines for the
 # operators cs, sc, scn (fill) and CS, SC, SCN (stroke).  The color spaces
 # are DeviceGray, DeviceRGB and DeviceCMYK, named directly and through the
-# /ColorSpace resources.  No fonts and no images.
+# /ColorSpace resources, and Separation.  No fonts and no images.
 #
 
 1 0 obj
@@ -21,9 +21,10 @@ endobj
 << /Type /Pages /Kids [3 0 R] /Count 1 >>
 endobj
 
-# /C0 is a name, /C1 an indirect object that holds a name
+# /C0 is a name, /C1 an indirect object that holds a name, /C2 a Separation
+# color space with DeviceGray as its alternate color space
 3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /ColorSpace << /C0 /DeviceRGB /C1 5 0 R >> >> >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 280] /Contents 4 0 R /Resources << /ColorSpace << /C0 /DeviceRGB /C1 5 0 R /C2 [/Separation /Spot /DeviceGray 6 0 R] >> >> >>
 endobj
 
 4 0 obj
@@ -49,9 +50,25 @@ q /DeviceGray cs 0.8 sc 80 60 50 35 re f Q
 /DeviceRGB CS 1 0 0 SC 20 42 m 280 42 l S
 /C1 CS 0 1 0 0 SCN 20 28 m 280 28 l S
 /DeviceGray CS 0.5 SC 20 14 m 280 14 l S
+# Separation on light gray, boxes and lines from left to right: no tint after
+# cs and CS (black, the initial color), tint 0 (white), 0.5 (gray), 1 (black)
+0.8 g 0.8 G 10 195 280 75 re f
+/C2 cs 20 225 50 35 re f
+0 scn 90 225 50 35 re f
+0.5 scn 160 225 50 35 re f
+1 scn 230 225 50 35 re f
+/C2 CS 20 210 m 70 210 l S
+0 SCN 90 210 m 140 210 l S
+0.5 SCN 160 210 m 210 210 l S
+1 SCN 230 210 m 280 210 l S
 endstream
 endobj
 
 5 0 obj
 /DeviceCMYK
+endobj
+
+# Tint transform, tint t gives gray 1 - t
+6 0 obj
+<< /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>
 endobj

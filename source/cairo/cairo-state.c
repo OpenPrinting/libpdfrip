@@ -366,7 +366,8 @@ device_set_stroke_cmyk(p2c_device_t *dev, 	// I - Active Rendering Context
 // The name is a device color space or a name in the /ColorSpace resources.
 // CalGray and CalRGB are used like DeviceGray and DeviceRGB, and ICCBased
 // like the device color space with the same number of components (/N); the
-// calibration data and the profile are not applied.
+// calibration data and the profile are not applied.  The tint of a Separation
+// color space is shown as gray ink.
 //
 
 static bool					  // O - false if there is no such color space
@@ -452,9 +453,17 @@ colorspace_lookup(pdfio_dict_t     *res_dict,	// I - Resource dictionary
 
     *is_icc = true;
   }
+  else if (!strcmp(family, "Separation"))
+  {
+    // [/Separation name alternate transform], the tint transform is not
+    // evaluated, as for images
+    if (!array || pdfioArrayGetSize(array) < 4)
+      return false;
+
+    *cs = CS_SEPARATION;
+  }
   else if (!strcmp(family, "Lab") || !strcmp(family, "Indexed") ||
-	   !strcmp(family, "Separation") || !strcmp(family, "DeviceN") ||
-	   !strcmp(family, "Pattern"))
+	   !strcmp(family, "DeviceN") || !strcmp(family, "Pattern"))
   {
     // A color space, but its colors cannot be converted here
     *cs = CS_OTHER;
@@ -492,9 +501,9 @@ colorspace_select(pdfio_dict_t     *res_dict,	// I - Resource dictionary
 
   *cs = new_cs;
 
-  // The initial color is black, or 0.0 for all components of an ICCBased
-  // color space, which is no ink with 4 components.  The color stays as it
-  // is for a color space that is not handled.
+  // The initial color is black (a tint of 1.0 for Separation), or 0.0 for all
+  // components of an ICCBased color space, which is no ink with 4 components.
+  // The color stays as it is for a color space that is not handled.
   if (new_cs == CS_DEVICE_CMYK && is_icc)
     rgb[0] = rgb[1] = rgb[2] = 1.0;
   else if (new_cs != CS_OTHER)
@@ -519,6 +528,7 @@ color_from_components(p2c_colorspace_t cs,	// I - Current color space
   switch (cs)
   {
     case CS_DEVICE_GRAY :
+    case CS_SEPARATION :
 	num_components = 1;
 	break;
 
@@ -551,6 +561,8 @@ color_from_components(p2c_colorspace_t cs,	// I - Current color space
 
   if (cs == CS_DEVICE_GRAY)
     rgb[0] = rgb[1] = rgb[2] = v[0];
+  else if (cs == CS_SEPARATION)
+    rgb[0] = rgb[1] = rgb[2] = 1.0 - v[0];
   else if (cs == CS_DEVICE_RGB)
     memcpy(rgb, v, 3 * sizeof(double));
   else
