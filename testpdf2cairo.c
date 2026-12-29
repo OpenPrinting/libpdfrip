@@ -95,6 +95,7 @@ static renderer_test_t manual_tests[] =
   { "TextColumnWise", 		"text/TextColumnWise.pdf", 	"", "T", ""},
   { "TextColumnWithMultipleFont", "text/TextColumnWithMultipleFont.pdf", "", "T", ""},
   { "TextWithShape", 		"text/TextWithShape.pdf", 	"", "T", ""},
+  { "Substituted font widths", 	"text/substituted_widths.pdf", 	"", "T", ""},
   { "Arabic text", "non-latin-text/non-latin tcs/output files/output_text_arabic.pdf", "", "T", ""},
   { "Greek text", "non-latin-text/non-latin tcs/output files/output_text_greek.pdf", "", "T", ""},
   { "Russian text", "non-latin-text/non-latin tcs/output files/output_text_russian.pdf", "", "T", ""},
