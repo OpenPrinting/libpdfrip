@@ -1,0 +1,63 @@
+#
+# Source of the sample file testfiles/input/shapes/12_extgstate_line_styles.pdf.
+# Generate the PDF file with testfiles/tools/mkpdf.py.
+#
+# Licensed under Apache License v2.0.  See the file "LICENSE" for more
+# information.
+#
+# One page, 300 x 200 points, with blue stroked lines for the ExtGState
+# entries D (dash pattern), LC (line cap), LJ (line join) and ML (miter
+# limit), set with the gs operator.  No fonts and no images.
+#
+
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R
+   /Resources << /ExtGState <<
+     /Dash << /D [[30 10] 0] >>
+     /DashIndirect << /D [5 0 R 10] >>
+     /Solid << /D [[] 0] >>
+     /BadDash << /D [[0 0] 0] >>
+     /RoundCap << /LC 1 >>
+     /SquareCap << /LC 2 >>
+     /RoundJoin << /LJ 1 >>
+     /BevelJoin << /LJ 2 >>
+     /MiterLimit << /ML 1 >>
+   >> >> >>
+endobj
+
+4 0 obj
+<< >>
+stream
+0 0 1 RG
+# Dash patterns: two dashed lines, a solid line inside q/Q, then a line
+# that is dashed again because Q restores the pattern, also after a pattern
+# that is not valid
+8 w /Dash gs 20 180 m 280 180 l S
+/DashIndirect gs 20 160 m 280 160 l S
+q /Solid gs 4 w 20 145 m 280 145 l S Q
+/BadDash gs 20 130 m 280 130 l S
+/Solid gs
+# Line caps: butt, round, projecting square
+14 w 40 105 m 110 105 l S
+q /RoundCap gs 130 105 m 200 105 l S Q
+q /SquareCap gs 220 105 m 270 105 l S Q
+10 w
+# Line joins: miter, round, bevel, and a miter join with miter limit 1
+20 20 m 50 80 l 80 20 l S
+q /RoundJoin gs 90 20 m 120 80 l 150 20 l S Q
+q /BevelJoin gs 160 20 m 190 80 l 220 20 l S Q
+/MiterLimit gs 230 20 m 255 80 l 280 20 l S
+endstream
+endobj
+
+5 0 obj
+[20 5 5 5]
+endobj
