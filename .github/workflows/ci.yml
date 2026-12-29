@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Ubuntu 24.04 has no PDFio package
+      PDFIO_VERSION: v1.6.7
+    steps:
+      - uses: actions/checkout@v6
+
+      # Both renderers replace fonts that are not embedded with the URW fonts
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential meson ninja-build pkg-config zlib1g-dev \
+            libcairo2-dev libfreetype-dev libfontconfig-dev libjpeg-dev \
+            libpng-dev libcups2-dev \
+            poppler-utils python3-numpy python3-pil fonts-urw-base35
+
+      - name: Build PDFio
+        run: |
+          git clone --depth 1 --branch "$PDFIO_VERSION" \
+            https://github.com/michaelrsweet/pdfio.git "$RUNNER_TEMP/pdfio"
+          cd "$RUNNER_TEMP/pdfio"
+          ./configure
+          make -j"$(nproc)"
+          sudo make install
+
+      - name: Build libpdfrip
+        run: |
+          meson setup build -Dwerror=false
+          meson compile -C build
+
+      - name: Run the tests
+        run: meson test -C build --print-errorlogs
+
+      - name: Check the sample files
+        run: python3 testfiles/tools/mkpdf.py --check
+
+      - name: Check the output quality
+        run: python3 testfiles/tools/checkpages.py --report build/quality-report build/pdf2cairo
+
+      - name: Upload the quality report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: quality-report
+          path: build/quality-report
+          if-no-files-found: ignore
