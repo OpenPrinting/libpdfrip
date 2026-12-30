@@ -219,49 +219,6 @@ device_set_line_dash(p2c_device_t *dev, 	// I - Active Rendering Context
 }
 
 //
-// 'set_extgstate_dash()' - Sets the dash pattern from the D entry of an
-// 			    Extended Graphics State dictionary.
-//
-
-static void 					  // O - Void
-set_extgstate_dash(p2c_device_t *dev, 		// I - Active Rendering Context
-		   pdfio_array_t *value)	// I - [dash_array phase] or NULL
-{
-  pdfio_array_t *array;
-  double *dashes = NULL;
-  size_t num_dashes;
-
-  if (pdfioArrayGetSize(value) != 2 || pdfioArrayGetType(value, 1) != PDFIO_VALTYPE_NUMBER)
-    return;
-
-  // The dash array may be an indirect reference.
-  if ((array = pdfioArrayGetArray(value, 0)) == NULL &&
-      (array = pdfioObjGetArray(pdfioArrayGetObj(value, 0))) == NULL)
-    return;
-
-  // An empty dash array selects a solid line.
-  if ((num_dashes = pdfioArrayGetSize(array)) > 0)
-  {
-    if ((dashes = malloc(num_dashes * sizeof(double))) == NULL)
-      return;
-
-    for (size_t i = 0; i < num_dashes; i ++)
-    {
-      if (pdfioArrayGetType(array, i) != PDFIO_VALTYPE_NUMBER)
-      {
-        free(dashes);
-        return;
-      }
-
-      dashes[i] = pdfioArrayGetNumber(array, i);
-    }
-  }
-
-  device_set_line_dash(dev, dashes, num_dashes, pdfioArrayGetNumber(value, 1));
-  free(dashes);
-}
-
-//
 // 'device_set_fill_rgb()' - Sets the RGB color used for fill 
 // 			   operations (corresponding to the 'rg' operator).
 //
@@ -709,19 +666,6 @@ device_set_graphics_state(p2c_device_t *dev, 		// I - Active Rendering Context
   // Check for Line Width (LW). If present, update the device's line width.
   if (pdfioDictGetType(gs_dict, "LW") == PDFIO_VALTYPE_NUMBER)
     device_set_line_width(dev, pdfioDictGetNumber(gs_dict, "LW"));
-
-  // Check for Line Cap (LC), Line Join (LJ) and Miter Limit (ML).
-  if (pdfioDictGetType(gs_dict, "LC") == PDFIO_VALTYPE_NUMBER)
-    device_set_line_cap(dev, pdfioDictGetNumber(gs_dict, "LC"));
-
-  if (pdfioDictGetType(gs_dict, "LJ") == PDFIO_VALTYPE_NUMBER)
-    device_set_line_join(dev, pdfioDictGetNumber(gs_dict, "LJ"));
-
-  if (pdfioDictGetType(gs_dict, "ML") == PDFIO_VALTYPE_NUMBER)
-    device_set_miter_limit(dev, pdfioDictGetNumber(gs_dict, "ML"));
-
-  // Check for Line Dash (D). The value is an array [dash_array phase].
-  set_extgstate_dash(dev, pdf_dict_get_array(gs_dict, "D"));
 
   // Check for Fill Alpha (ca). Sets transparency for fill operations.
   if (pdfioDictGetType(gs_dict, "ca") == PDFIO_VALTYPE_NUMBER)

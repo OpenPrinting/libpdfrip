@@ -73,7 +73,6 @@ static renderer_test_t manual_tests[] =
   { "Fill and Stroke", 		"shapes/06_fill_and_stroke.pdf", 	"", "T", ""},
   { "Shape with hole", 		"shapes/07_shape_with_holes.pdf", 	"", "T", ""},
   { "ExtGState alpha", 		"shapes/09_extgstate_alpha.pdf", 	"", "T", ""},
-  { "ExtGState line styles", 	"shapes/12_extgstate_line_styles.pdf", "", "T", ""},
   { "TestFilledBanners", 	"shapes/TestFilledBanners.pdf", 	"", "T", ""},
   { "TestFilledBasicShapesPart1", "shapes/TestFilledBasicShapesPart1.pdf", "", "T", ""},
   { "TestFilledBasicShapesPart2", "shapes/TestFilledBasicShapesPart2.pdf", "", "T", ""},
