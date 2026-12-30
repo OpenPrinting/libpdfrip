@@ -56,6 +56,10 @@ void device_set_fill_gray(p2c_device_t *dev, double g);
 void device_set_stroke_gray(p2c_device_t *dev, double g);
 void device_set_fill_cmyk(p2c_device_t *dev, double c, double m, double y, double k);
 void device_set_stroke_cmyk(p2c_device_t *dev, double c, double m, double y, double k);
+void device_set_fill_colorspace(p2c_device_t *dev, pdfio_dict_t *res_dict, const char *name);
+void device_set_stroke_colorspace(p2c_device_t *dev, pdfio_dict_t *res_dict, const char *name);
+void device_set_fill_color(p2c_device_t *dev, const double *values, size_t num_values);
+void device_set_stroke_color(p2c_device_t *dev, const double *values, size_t num_values);
 
 // --- Path Construction ---
 void device_move_to(p2c_device_t *dev, double x, double y);
