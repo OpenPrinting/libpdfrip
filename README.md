@@ -181,6 +181,36 @@ testfiles/renderer-output/
 The raster tests write to `testfiles/renderer-output/raster/` and compare
 the raster pages read back with libcups to the PNG output.
 
+### Renderer regression baseline
+
+`testfiles/tools/checkbaseline.py` compares libpdfrip's output with the
+reference images in `testfiles/renderer-baseline/`. It checks the first five
+pages of every sample PDF, independently of the Poppler quality check:
+
+```
+python3 testfiles/tools/checkbaseline.py --report build/baseline-report build/pdf2cairo
+```
+
+The check requires Python 3, numpy, Pillow, `pdfinfo` from Poppler, and the
+Ubuntu `fonts-urw-base35` package. It uses `testfiles/baseline-fonts.conf`
+to isolate font substitution from other fonts installed on the host. It
+compares image dimensions and RGBA pixels exactly, and fails for changed,
+missing or stale reference images. For changed pages, the report contains
+the expected and actual images and, when dimensions match, a difference image.
+CI uploads this report even when the check fails.
+
+The initial references were rendered from commit
+`0866109b7f0bd5aeb6a35385bdd4912a50901554` on Ubuntu 24.04 using PDFio 1.6.7.
+Rendering can change with library or font versions, so generate updates in
+an environment matching CI. After reviewing intentional changes, regenerate
+and commit the reference images:
+
+```
+python3 testfiles/tools/checkbaseline.py --update build/pdf2cairo
+```
+
+An update replaces the references only after all pages render successfully.
+
 ### Output quality
 
 `testfiles/tools/checkpages.py` draws the pages of all PDF files in

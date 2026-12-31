@@ -51,8 +51,24 @@ jobs:
       - name: Check the sample files
         run: python3 testfiles/tools/mkpdf.py --check
 
+      - name: Test the baseline checker
+        run: python3 -m unittest discover -s testfiles/tools -p testbaseline.py
+
+      - name: Check the renderer baseline
+        id: baseline
+        run: python3 testfiles/tools/checkbaseline.py --report build/baseline-report build/pdf2cairo
+
       - name: Check the output quality
+        if: ${{ !cancelled() && steps.baseline.outcome != 'skipped' }}
         run: python3 testfiles/tools/checkpages.py --report build/quality-report build/pdf2cairo
+
+      - name: Upload the baseline report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: baseline-report
+          path: build/baseline-report
+          if-no-files-found: ignore
 
       - name: Upload the quality report
         if: ${{ !cancelled() }}
