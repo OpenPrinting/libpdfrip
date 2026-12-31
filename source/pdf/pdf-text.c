@@ -1636,6 +1636,48 @@ build_code_widths(p2c_font_t *font)
 }
 
 //
+// 'set_glyph_scale()' - Narrow the glyphs of a substituted font to /Widths.
+//
+// The advances come from /Widths, so the glyphs of a substitute that is wider
+// than the original font would overlap.  Like poppler, compare the widths of
+// the letter "m", ignore differences up to 10% and never widen the glyphs.
+// Without a width for "m", e.g. in a subset, compare all characters.
+//
+
+static void
+set_glyph_scale(p2c_font_t *font)
+{
+  FT_Face face = font->ft_face;
+  double pdf_total = 0.0, face_total = 0.0;
+
+  if (font->is_embedded || !font->widths || !face->units_per_EM)
+    return;
+
+  for (int code = 0; code < 256; code ++)
+  {
+    if (code < font->first_char || (size_t)(code - font->first_char) >= font->num_widths ||
+        font->code_widths[code] <= 0.0 || !font->code_to_gid[code] ||
+        FT_Load_Glyph(face, font->code_to_gid[code], FT_LOAD_NO_SCALE) != 0)
+      continue;
+
+    double face_width = face->glyph->advance.x * 1000.0 / face->units_per_EM;
+
+    if (font->encoding_table[code] == 'm')
+    {
+      pdf_total  = font->code_widths[code];
+      face_total = face_width;
+      break;
+    }
+
+    pdf_total  += font->code_widths[code];
+    face_total += face_width;
+  }
+
+  if (pdf_total < 0.9 * face_total)
+    font->glyph_scale = pdf_total / face_total;
+}
+
+//
 // 'compare_cid_widths()' - Compare CID width ranges by their first CID for qsort.
 //
 
@@ -1796,6 +1838,7 @@ load_font(FT_Library lib, pdfio_dict_t *font_dict, pdfio_dict_t *resources, p2c_
   font->subtype     = pdfioDictGetName(font_dict, "Subtype");
   font->font_name   = pdfioDictGetName(font_dict, "BaseFont");
   font->width_scale = 0.001;
+  font->glyph_scale = 1.0;
 
   if (font->subtype && !strcmp(font->subtype, "Type0"))
   {
@@ -1846,6 +1889,7 @@ load_font(FT_Library lib, pdfio_dict_t *font_dict, pdfio_dict_t *resources, p2c_
   {
     build_glyph_map(font, has_encoding);
     build_code_widths(font);
+    set_glyph_scale(font);
   }
 
   return (create_cairo_face(font));

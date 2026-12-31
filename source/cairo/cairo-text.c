@@ -249,9 +249,10 @@ draw_glyphs(p2c_device_t *dev,      // I - Active Rendering Context
     return;
 
   // The font matrix scales the 1-em glyph space to Tfs x Th and flips Y
-  // because cairo glyphs are y-down while PDF text space is y-up.
+  // because cairo glyphs are y-down while PDF text space is y-up.  Glyphs of
+  // a substituted font may be narrowed, this does not change the advances.
   cairo_matrix_init(&font_matrix,
-                    gs->font_size * gs->horiz_scaling, 0,
+                    gs->font_size * gs->horiz_scaling * gs->font->glyph_scale, 0,
                     0, -gs->font_size,
                     0, 0);
 

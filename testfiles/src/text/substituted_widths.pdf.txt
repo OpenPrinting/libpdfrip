@@ -1,0 +1,82 @@
+#
+# Source of the sample file testfiles/input/text/substituted_widths.pdf.
+# Generate the PDF file with testfiles/tools/mkpdf.py.
+#
+# Licensed under Apache License v2.0.  See the file "LICENSE" for more
+# information.
+#
+# One page, 300 x 200 points, with text in fonts that are not embedded.
+# The glyphs of the substitute must be narrowed to /Widths so that they do
+# not overlap, also without a width for "m", but they must not be widened.
+#
+
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R
+   /Resources << /Font << /Narrow 5 0 R /NoM 6 0 R /Wide 7 0 R >> >> >>
+endobj
+
+4 0 obj
+<< >>
+stream
+BT
+# Narrow widths, filled and stroked with horizontal scaling
+/Narrow 30 Tf 20 160 Td (WWWW mmmm) Tj
+0 -45 Td 1 Tr 80 Tz (WWWW mmmm) Tj 0 Tr 100 Tz
+# Narrow widths of a subset without "m"
+/NoM 30 Tf 0 -45 Td (HELLO WORLD) Tj
+# Wide widths, the glyphs keep their size
+/Wide 30 Tf 0 -45 Td (Wm Wm) Tj
+ET
+endstream
+endobj
+
+5 0 obj
+<< /Type /Font /Subtype /TrueType /BaseFont /NoSuchFont5 /FirstChar 32 /LastChar 126
+   /Encoding /WinAnsiEncoding /FontDescriptor 8 0 R
+   /Widths [400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400
+     400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400
+     400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400
+     400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400
+     400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400
+     400 400 400 400 400 400 400 400 400 400 400 400 400 400 400] >>
+endobj
+
+6 0 obj
+<< /Type /Font /Subtype /TrueType /BaseFont /NoSuchFont6 /FirstChar 32 /LastChar 87
+   /Encoding /WinAnsiEncoding /FontDescriptor 9 0 R
+   /Widths [300 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+     0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+     0 0 0 0 300 300 0 0 300 0 0 0 300 0 0 300
+     0 0 300 0 0 0 0 300] >>
+endobj
+
+7 0 obj
+<< /Type /Font /Subtype /TrueType /BaseFont /NoSuchFont7 /FirstChar 32 /LastChar 126
+   /Encoding /WinAnsiEncoding /FontDescriptor 10 0 R
+   /Widths [1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100
+     1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100
+     1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100
+     1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100
+     1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100
+     1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100] >>
+endobj
+
+8 0 obj
+<< /Type /FontDescriptor /FontName /NoSuchFont5 /Flags 32 >>
+endobj
+
+9 0 obj
+<< /Type /FontDescriptor /FontName /NoSuchFont6 /Flags 32 >>
+endobj
+
+10 0 obj
+<< /Type /FontDescriptor /FontName /NoSuchFont7 /Flags 32 >>
+endobj
