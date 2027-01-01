@@ -6,7 +6,7 @@
 # them is good, so that it is removed from the list with the fix.
 
 11_color_operators.pdf 1 CMYK colors are converted with a simple formula
-cairo_chart.pdf 1 the bar with a gradient is missing
 chrome_modern.pdf 1 gradient is black, soft shadow is a gray box, transparent card is opaque
 filled_form.pdf 1 form fields are not drawn, and with PDFio 1.6 the whole page is empty
 scan_bw_fax.pdf 1 page is empty: CCITTFaxDecode images are not supported
+substituted_widths.pdf 1 not a bug: Poppler lets the letters of a substituted font overlap, libpdfrip makes them narrower

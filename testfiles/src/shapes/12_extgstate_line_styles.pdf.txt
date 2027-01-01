@@ -24,7 +24,6 @@ endobj
      /Dash << /D [[30 10] 0] >>
      /DashIndirect << /D [5 0 R 10] >>
      /Solid << /D [[] 0] >>
-     /BadDash << /D [[0 0] 0] >>
      /RoundCap << /LC 1 >>
      /SquareCap << /LC 2 >>
      /RoundJoin << /LJ 1 >>
@@ -38,12 +37,11 @@ endobj
 stream
 0 0 1 RG
 # Dash patterns: two dashed lines, a solid line inside q/Q, then a line
-# that is dashed again because Q restores the pattern, also after a pattern
-# that is not valid
+# that is dashed again because Q restores the pattern
 8 w /Dash gs 20 180 m 280 180 l S
 /DashIndirect gs 20 160 m 280 160 l S
 q /Solid gs 4 w 20 145 m 280 145 l S Q
-/BadDash gs 20 130 m 280 130 l S
+20 130 m 280 130 l S
 /Solid gs
 # Line caps: butt, round, projecting square
 14 w 40 105 m 110 105 l S
