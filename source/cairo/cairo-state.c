@@ -219,6 +219,49 @@ device_set_line_dash(p2c_device_t *dev, 	// I - Active Rendering Context
 }
 
 //
+// 'set_extgstate_dash()' - Sets the dash pattern from the D entry of an
+// 			    Extended Graphics State dictionary.
+//
+
+static void 					  // O - Void
+set_extgstate_dash(p2c_device_t *dev, 		// I - Active Rendering Context
+		   pdfio_array_t *value)	// I - [dash_array phase] or NULL
+{
+  pdfio_array_t *array;
+  double *dashes = NULL;
+  size_t num_dashes;
+
+  if (pdfioArrayGetSize(value) != 2 || pdfioArrayGetType(value, 1) != PDFIO_VALTYPE_NUMBER)
+    return;
+
+  // The dash array may be an indirect reference.
+  if ((array = pdfioArrayGetArray(value, 0)) == NULL &&
+      (array = pdfioObjGetArray(pdfioArrayGetObj(value, 0))) == NULL)
+    return;
+
+  // An empty dash array selects a solid line.
+  if ((num_dashes = pdfioArrayGetSize(array)) > 0)
+  {
+    if ((dashes = malloc(num_dashes * sizeof(double))) == NULL)
+      return;
+
+    for (size_t i = 0; i < num_dashes; i ++)
+    {
+      if (pdfioArrayGetType(array, i) != PDFIO_VALTYPE_NUMBER)
+      {
+        free(dashes);
+        return;
+      }
+
+      dashes[i] = pdfioArrayGetNumber(array, i);
+    }
+  }
+
+  device_set_line_dash(dev, dashes, num_dashes, pdfioArrayGetNumber(value, 1));
+  free(dashes);
+}
+
+//
 // 'device_set_fill_rgb()' - Sets the RGB color used for fill 
 // 			   operations (corresponding to the 'rg' operator).
 //
@@ -361,6 +404,277 @@ device_set_stroke_cmyk(p2c_device_t *dev, 	// I - Active Rendering Context
 }
 
 //
+// 'colorspace_lookup()' - Find the color space selected by 'cs' or 'CS'.
+//
+// The name is a device color space or a name in the /ColorSpace resources.
+// CalGray and CalRGB are used like DeviceGray and DeviceRGB, and ICCBased
+// like the device color space with the same number of components (/N); the
+// calibration data and the profile are not applied.  The tint of a Separation
+// color space is shown as gray ink.
+//
+
+static bool					  // O - false if there is no such color space
+colorspace_lookup(pdfio_dict_t     *res_dict,	// I - Resource dictionary
+		  const char       *name,	// I - Name without the leading '/'
+		  p2c_colorspace_t *cs,		// O - Color space
+		  bool             *is_icc)	// O - true for an ICCBased color space
+{
+  const char	*family = name;		// Name of the color space family
+  pdfio_dict_t	*cs_dict;		// /ColorSpace resources
+  pdfio_array_t	*array = NULL;		// Color space array
+  pdfio_obj_t	*obj;			// Indirect object
+  pdfio_dict_t	*icc_dict;		// Dictionary of the ICC profile stream
+  double	n;			// Number of components of the profile
+
+  *is_icc = false;
+
+  if (strcmp(name, "DeviceGray") && strcmp(name, "DeviceRGB") &&
+      strcmp(name, "DeviceCMYK") && strcmp(name, "Pattern"))
+  {
+    // Not a name that stands for itself, look it up in the resources
+    if (!res_dict || (cs_dict = pdf_dict_get_dict(res_dict, "ColorSpace")) == NULL)
+      return false;
+
+    switch (pdfioDictGetType(cs_dict, name))
+    {
+      case PDFIO_VALTYPE_NAME :
+	  family = pdfioDictGetName(cs_dict, name);
+	  break;
+
+      case PDFIO_VALTYPE_ARRAY :
+	  array = pdfioDictGetArray(cs_dict, name);
+	  break;
+
+      case PDFIO_VALTYPE_INDIRECT :
+	  obj = pdfioDictGetObj(cs_dict, name);
+	  if ((family = pdfioObjGetName(obj)) == NULL)
+	    array = pdfioObjGetArray(obj);
+	  break;
+
+      default :
+	  return false;
+    }
+  }
+
+  // A color space array starts with the name of the family
+  if (array)
+    family = pdfioArrayGetName(array, 0);
+
+  if (!family)
+    return false;
+
+  if (!strcmp(family, "DeviceGray") || !strcmp(family, "CalGray"))
+  {
+    *cs = CS_DEVICE_GRAY;
+  }
+  else if (!strcmp(family, "DeviceRGB") || !strcmp(family, "CalRGB"))
+  {
+    *cs = CS_DEVICE_RGB;
+  }
+  else if (!strcmp(family, "DeviceCMYK"))
+  {
+    *cs = CS_DEVICE_CMYK;
+  }
+  else if (!strcmp(family, "ICCBased"))
+  {
+    // [/ICCBased stream], the stream dictionary has the number of components
+    icc_dict = array ? pdfioObjGetDict(pdfioArrayGetObj(array, 1)) : NULL;
+
+    if (!icc_dict || pdfioDictGetType(icc_dict, "N") != PDFIO_VALTYPE_NUMBER)
+      return false;
+
+    n = pdfioDictGetNumber(icc_dict, "N");
+
+    if (n == 1.0)
+      *cs = CS_DEVICE_GRAY;
+    else if (n == 3.0)
+      *cs = CS_DEVICE_RGB;
+    else if (n == 4.0)
+      *cs = CS_DEVICE_CMYK;
+    else
+      return false;
+
+    *is_icc = true;
+  }
+  else if (!strcmp(family, "Separation"))
+  {
+    // [/Separation name alternate transform], the tint transform is not
+    // evaluated, as for images
+    if (!array || pdfioArrayGetSize(array) < 4)
+      return false;
+
+    *cs = CS_SEPARATION;
+  }
+  else if (!strcmp(family, "Lab") || !strcmp(family, "Indexed") ||
+	   !strcmp(family, "DeviceN") || !strcmp(family, "Pattern"))
+  {
+    // A color space, but its colors cannot be converted here
+    *cs = CS_OTHER;
+  }
+  else
+  {
+    return false;
+  }
+
+  return true;
+}
+
+//
+// 'colorspace_select()' - Make a color space the current one and set its
+//                         initial color (PDF 32000-1 8.6.8).
+//
+
+static void					  // O - Void
+colorspace_select(pdfio_dict_t     *res_dict,	// I - Resource dictionary
+		  const char       *name,	// I - Name without the leading '/'
+		  p2c_colorspace_t *cs,		// IO - Current color space
+		  double           *rgb)	// IO - Current color
+{
+  p2c_colorspace_t new_cs;		// Color space for the name
+  bool		is_icc;			// ICCBased color space?
+
+  // Without a usable color space the operator is skipped
+  if (!colorspace_lookup(res_dict, name, &new_cs, &is_icc))
+  {
+    if (g_verbose)
+      fprintf(stderr, "DEBUG: Color space /%s not found or not valid\n", name);
+
+    return;
+  }
+
+  *cs = new_cs;
+
+  // The initial color is black (a tint of 1.0 for Separation), or 0.0 for all
+  // components of an ICCBased color space, which is no ink with 4 components.
+  // The color stays as it is for a color space that is not handled.
+  if (new_cs == CS_DEVICE_CMYK && is_icc)
+    rgb[0] = rgb[1] = rgb[2] = 1.0;
+  else if (new_cs != CS_OTHER)
+    rgb[0] = rgb[1] = rgb[2] = 0.0;
+}
+
+//
+// 'color_from_components()' - Convert the operands of 'sc', 'SC', 'scn' or
+//                             'SCN' to RGB.
+//
+
+static void					  // O - Void
+color_from_components(p2c_colorspace_t cs,	// I - Current color space
+		      const double     *values,	// I - Color components
+		      size_t           num_values, // I - Number of components
+		      double           *rgb)	// IO - Current color
+{
+  double	v[4];			// Components in the range 0 to 1
+  size_t	num_components;		// Number of components of the color space
+  size_t	i;			// Looping var
+
+  switch (cs)
+  {
+    case CS_DEVICE_GRAY :
+    case CS_SEPARATION :
+	num_components = 1;
+	break;
+
+    case CS_DEVICE_RGB :
+	num_components = 3;
+	break;
+
+    case CS_DEVICE_CMYK :
+	num_components = 4;
+	break;
+
+    default :
+	num_components = 0;
+	break;
+  }
+
+  // The number of operands must be the number of components of the color
+  // space, otherwise the operator is skipped
+  if (num_values != num_components)
+  {
+    if (g_verbose)
+      fprintf(stderr, "DEBUG: Color with %zu components skipped\n", num_values);
+
+    return;
+  }
+
+  // Values outside of the range are set to the nearest valid value
+  for (i = 0; i < num_values; i ++)
+    v[i] = values[i] > 0.0 ? (values[i] < 1.0 ? values[i] : 1.0) : 0.0;
+
+  if (cs == CS_DEVICE_GRAY)
+    rgb[0] = rgb[1] = rgb[2] = v[0];
+  else if (cs == CS_SEPARATION)
+    rgb[0] = rgb[1] = rgb[2] = 1.0 - v[0];
+  else if (cs == CS_DEVICE_RGB)
+    memcpy(rgb, v, 3 * sizeof(double));
+  else
+    cmyk_to_rgb(v[0], v[1], v[2], v[3], &rgb[0], &rgb[1], &rgb[2]);
+}
+
+//
+// 'device_set_fill_colorspace()' - Sets the color space used for fill
+// 				    (corresponding to the 'cs' operator).
+//
+
+void						  // O - Void
+device_set_fill_colorspace(p2c_device_t *dev,	// I - Active Rendering Context
+			   pdfio_dict_t *res_dict, // I - Resource dictionary
+			   const char   *name)	// I - Name of the color space
+{
+  graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
+
+  colorspace_select(res_dict, name, &gs->fill_colorspace, gs->fill_rgb);
+}
+
+//
+// 'device_set_stroke_colorspace()' - Sets the color space used for stroke
+// 				      (corresponding to the 'CS' operator).
+//
+
+void						  // O - Void
+device_set_stroke_colorspace(p2c_device_t *dev,	// I - Active Rendering Context
+			     pdfio_dict_t *res_dict, // I - Resource dictionary
+			     const char   *name) // I - Name of the color space
+{
+  graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
+
+  colorspace_select(res_dict, name, &gs->stroke_colorspace, gs->stroke_rgb);
+}
+
+//
+// 'device_set_fill_color()' - Sets the fill color in the current fill color
+// 			       space (corresponding to the 'sc' and 'scn'
+// 			       operators).
+//
+
+void						  // O - Void
+device_set_fill_color(p2c_device_t *dev,	// I - Active Rendering Context
+		      const double *values,	// I - Color components
+		      size_t       num_values)	// I - Number of components
+{
+  graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
+
+  color_from_components(gs->fill_colorspace, values, num_values, gs->fill_rgb);
+}
+
+//
+// 'device_set_stroke_color()' - Sets the stroke color in the current stroke
+// 				 color space (corresponding to the 'SC' and
+// 				 'SCN' operators).
+//
+
+void						  // O - Void
+device_set_stroke_color(p2c_device_t *dev,	// I - Active Rendering Context
+			const double *values,	// I - Color components
+			size_t       num_values) // I - Number of components
+{
+  graphics_state_t *gs = &dev->gstack[dev->gstack_ptr];
+
+  color_from_components(gs->stroke_colorspace, values, num_values, gs->stroke_rgb);
+}
+
+//
 // 'device_set_graphics_state()' - Applies settings from an Extended Graphics State 
 // 				   dictionary (corresponding to the 'gs' operator).  
 // 				   This is used for advanced parameters like 
@@ -395,6 +709,19 @@ device_set_graphics_state(p2c_device_t *dev, 		// I - Active Rendering Context
   // Check for Line Width (LW). If present, update the device's line width.
   if (pdfioDictGetType(gs_dict, "LW") == PDFIO_VALTYPE_NUMBER)
     device_set_line_width(dev, pdfioDictGetNumber(gs_dict, "LW"));
+
+  // Check for Line Cap (LC), Line Join (LJ) and Miter Limit (ML).
+  if (pdfioDictGetType(gs_dict, "LC") == PDFIO_VALTYPE_NUMBER)
+    device_set_line_cap(dev, pdfioDictGetNumber(gs_dict, "LC"));
+
+  if (pdfioDictGetType(gs_dict, "LJ") == PDFIO_VALTYPE_NUMBER)
+    device_set_line_join(dev, pdfioDictGetNumber(gs_dict, "LJ"));
+
+  if (pdfioDictGetType(gs_dict, "ML") == PDFIO_VALTYPE_NUMBER)
+    device_set_miter_limit(dev, pdfioDictGetNumber(gs_dict, "ML"));
+
+  // Check for Line Dash (D). The value is an array [dash_array phase].
+  set_extgstate_dash(dev, pdf_dict_get_array(gs_dict, "D"));
 
   // Check for Fill Alpha (ca). Sets transparency for fill operations.
   if (pdfioDictGetType(gs_dict, "ca") == PDFIO_VALTYPE_NUMBER)

@@ -1,0 +1,77 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R
+   /Resources << /Font << /Narrow 5 0 R /NoM 6 0 R /Wide 7 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 160 >>
+stream
+BT
+/Narrow 30 Tf 20 160 Td (WWWW mmmm) Tj
+0 -45 Td 1 Tr 80 Tz (WWWW mmmm) Tj 0 Tr 100 Tz
+/NoM 30 Tf 0 -45 Td (HELLO WORLD) Tj
+/Wide 30 Tf 0 -45 Td (Wm Wm) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /TrueType /BaseFont /NoSuchFont5 /FirstChar 32 /LastChar 126
+   /Encoding /WinAnsiEncoding /FontDescriptor 8 0 R
+   /Widths [400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400
+     400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400
+     400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400
+     400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400
+     400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400
+     400 400 400 400 400 400 400 400 400 400 400 400 400 400 400] >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /TrueType /BaseFont /NoSuchFont6 /FirstChar 32 /LastChar 87
+   /Encoding /WinAnsiEncoding /FontDescriptor 9 0 R
+   /Widths [300 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+     0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+     0 0 0 0 300 300 0 0 300 0 0 0 300 0 0 300
+     0 0 300 0 0 0 0 300] >>
+endobj
+7 0 obj
+<< /Type /Font /Subtype /TrueType /BaseFont /NoSuchFont7 /FirstChar 32 /LastChar 126
+   /Encoding /WinAnsiEncoding /FontDescriptor 10 0 R
+   /Widths [1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100
+     1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100
+     1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100
+     1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100
+     1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100
+     1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100 1100] >>
+endobj
+8 0 obj
+<< /Type /FontDescriptor /FontName /NoSuchFont5 /Flags 32 >>
+endobj
+9 0 obj
+<< /Type /FontDescriptor /FontName /NoSuchFont6 /Flags 32 >>
+endobj
+10 0 obj
+<< /Type /FontDescriptor /FontName /NoSuchFont7 /Flags 32 >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000271 00000 n 
+0000000482 00000 n 
+0000001055 00000 n 
+0000001365 00000 n 
+0000002034 00000 n 
+0000002110 00000 n 
+0000002186 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+2263
+%%EOF

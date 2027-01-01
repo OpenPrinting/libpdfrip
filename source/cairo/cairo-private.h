@@ -32,6 +32,8 @@ typedef enum
   CS_DEVICE_GRAY,
   CS_DEVICE_RGB,
   CS_DEVICE_CMYK,
+  CS_SEPARATION,			// One tint, 1.0 is full ink
+  CS_OTHER,				// Not handled, its colors are skipped
 } p2c_colorspace_t;
 
 // Clipping to apply after the current path is painted
@@ -102,6 +104,7 @@ typedef struct p2c_font_s
   const char	  *glyph_names[256];	  // Code -> glyph name from /Differences
   FT_UInt 	    code_to_gid[256];	    // Simple fonts: code -> glyph index
   double	      code_widths[256];	    // Simple fonts: code -> advance (glyph space)
+  double	      glyph_scale;		  // Horizontal scaling of the glyphs of a substituted font
 
   FT_UInt	      *cid_to_gid;		  // CIDToGIDMap stream (NULL = Identity)
   size_t	      num_cid_to_gid;
