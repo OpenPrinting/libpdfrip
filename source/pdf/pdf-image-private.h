@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <setjmp.h>
 #include <jpeglib.h>
+#include <pdfio.h>
 
 // cairo image surfaces are limited to 32767 pixels per side
 #define MAX_IMAGE_SIZE 32767
@@ -55,5 +56,9 @@ typedef struct jpeg_error_s
   struct jpeg_error_mgr  mgr;   // libjpeg error manager
   jmp_buf                jump;  // Where to go when decoding fails
 } jpeg_error_t;
+
+// Color conversion, also used for shadings
+bool colorspace_from_dict(pdfio_dict_t *resources, pdfio_dict_t *dict, image_colorspace_t *cs);
+void pixel_to_rgb(const image_colorspace_t *cs, const double *v, unsigned char rgb[3]);
 
 #endif // PDF_IMAGE_PRIVATE_H
